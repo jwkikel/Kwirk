@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { passwordResetTokens, sessions, users } from "@/db/schema";
 import { HttpError } from "@/lib/authz";
 import { getMailer } from "./mailer";
+import { lockAdminChanges, otherAdminCount } from "./role-lock";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password";
 import { type PublicUser, createSession, revokeUserSessions } from "./sessions";
 import { hashToken, newToken } from "./tokens";
@@ -132,18 +133,13 @@ export async function changePassword(
 export async function deleteAccount(userId: string, password: string): Promise<void> {
   await requirePassword(userId, password);
 
-  const [me] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId)).limit(1);
-  if (me?.role === "admin") {
-    const [others] = await db
-      .select({ n: count() })
-      .from(users)
-      .where(and(eq(users.role, "admin"), isNull(users.deletedAt), ne(users.id, userId)));
-    if (!others || others.n === 0) {
+  await db.transaction(async (tx) => {
+    // Checked under the same lock as role changes, so a concurrent demotion cannot leave no admin.
+    await lockAdminChanges(tx);
+    const [me] = await tx.select({ role: users.role }).from(users).where(eq(users.id, userId)).limit(1);
+    if (me?.role === "admin" && (await otherAdminCount(tx, userId)) === 0) {
       throw new HttpError(409, "last_admin", "You are the only admin. Promote someone else first.");
     }
-  }
-
-  await db.transaction(async (tx) => {
     await tx
       .update(users)
       .set({

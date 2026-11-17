@@ -42,12 +42,15 @@ export const moderationActionType = pgEnum("moderation_action_type", [
   "dismiss_report",
   "suspend",
   "role_change",
+  "lift_suspension",
+  "asset_update",
 ]);
 export const moderationTargetType = pgEnum("moderation_target_type", [
   "submission",
   "comment",
   "report",
   "user",
+  "asset",
 ]);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -140,15 +143,24 @@ export const storedImages = pgTable(
 );
 
 // --------------------------------------------------------------- assets
-export const assets = pgTable("assets", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  kind: assetKind("kind").notNull(),
-  name: text("name").notNull(),
-  category: text("category").notNull(),
-  imageId: uuid("image_id").references(() => storedImages.id), // null for code-only effects
-  paramsSchema: jsonb("params_schema"),
-  active: boolean("active").notNull().default(true),
-});
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: assetKind("kind").notNull(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    imageId: uuid("image_id").references(() => storedImages.id), // null for code-only effects
+    paramsSchema: jsonb("params_schema"),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => ({
+    // Deactivate, never delete: old projects keep referring to retired assets.
+    kindName: uniqueIndex("assets_kind_name_uniq").on(t.kind, sql`lower(${t.name})`),
+    nameLength: check("assets_name_length", sql`char_length(${t.name}) between 1 and 40`),
+    categoryLength: check("assets_category_length", sql`char_length(${t.category}) between 1 and 30`),
+  }),
+);
 
 // ------------------------------------------------------------- projects
 export const projects = pgTable(

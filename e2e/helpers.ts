@@ -64,7 +64,7 @@ export async function deleteUsersAndData(ids: string[]) {
   const cmts = sql`SELECT id FROM comments WHERE author_id = ANY(${ids}::uuid[]) OR submission_id IN (${subs})`;
   const reps = sql`SELECT id FROM reports WHERE reporter_id = ANY(${ids}::uuid[])
                    OR submission_id IN (${subs}) OR comment_id IN (${cmts})`;
-  await sql`DELETE FROM moderation_actions WHERE actor_id = ANY(${ids}::uuid[])
+  await sql`DELETE FROM moderation_actions WHERE actor_id = ANY(${ids}::uuid[]) OR target_id = ANY(${ids}::uuid[])
             OR report_id IN (${reps}) OR target_id IN (${subs}) OR target_id IN (${cmts}) OR target_id IN (${reps})`;
   await sql`DELETE FROM reports WHERE id IN (${reps})`;
   await sql`UPDATE comments SET removed_by = NULL WHERE removed_by = ANY(${ids}::uuid[])`;
@@ -82,10 +82,27 @@ export async function deleteUsersAndData(ids: string[]) {
   await Promise.all(owned.map((r) => rm(path.join(dir, r.storage_key as string), { force: true })));
 }
 
+const createdAssetIds = new Set<string>();
+
+/** A catalogue row of our own, so tests never retire or rename the real built-in assets. */
+export async function insertTestAsset(kind: "stamp" | "effect" = "stamp"): Promise<{ id: string; name: string }> {
+  const name = `e2e-${randomBytes(4).toString("hex")}`;
+  const [row] = await sql`INSERT INTO assets (kind, name, category) VALUES (${kind}, ${name}, 'e2e') RETURNING id`;
+  createdAssetIds.add(row!.id as string);
+  return { id: row!.id as string, name };
+}
+
 export async function cleanup() {
   const ids = [...createdIds];
   createdIds.clear();
   await deleteUsersAndData(ids);
+
+  const assetIds = [...createdAssetIds];
+  createdAssetIds.clear();
+  if (assetIds.length > 0) {
+    await sql`DELETE FROM moderation_actions WHERE target_id = ANY(${assetIds}::uuid[])`;
+    await sql`DELETE FROM assets WHERE id = ANY(${assetIds}::uuid[])`;
+  }
 }
 
 /** Register through the real UI and leave the page signed in. */

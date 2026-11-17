@@ -17,6 +17,10 @@ export default async function globalTeardown() {
     onnotice: () => undefined,
   });
   try {
+    // Test-only catalogue rows (and the audit entries about them) that a crashed test left behind.
+    await sql`DELETE FROM moderation_actions WHERE target_id IN (SELECT id FROM assets WHERE name LIKE 'e2e-%')`;
+    await sql`DELETE FROM assets WHERE name LIKE 'e2e-%'`;
+
     const users = await sql`SELECT id FROM users WHERE email LIKE 'e2e-%@example.test'`;
     const ids = users.map((u) => u.id as string);
     if (ids.length === 0) return;
@@ -26,7 +30,7 @@ export default async function globalTeardown() {
     const cmts = sql`SELECT id FROM comments WHERE author_id = ANY(${ids}::uuid[]) OR submission_id IN (${subs})`;
     const reps = sql`SELECT id FROM reports WHERE reporter_id = ANY(${ids}::uuid[])
                      OR submission_id IN (${subs}) OR comment_id IN (${cmts})`;
-    await sql`DELETE FROM moderation_actions WHERE actor_id = ANY(${ids}::uuid[])
+    await sql`DELETE FROM moderation_actions WHERE actor_id = ANY(${ids}::uuid[]) OR target_id = ANY(${ids}::uuid[])
               OR report_id IN (${reps}) OR target_id IN (${subs}) OR target_id IN (${cmts}) OR target_id IN (${reps})`;
     await sql`DELETE FROM reports WHERE id IN (${reps})`;
     await sql`UPDATE comments SET removed_by = NULL WHERE removed_by = ANY(${ids}::uuid[])`;

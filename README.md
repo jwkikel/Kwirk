@@ -76,7 +76,7 @@ src/modules/     domain modules (see its README)
 | Submissions and gallery | **Working**: submit from the editor, My Submissions and private preview, withdraw, resubmit, public gallery with sorting, tag filter and paging, item pages, author profiles, home-page teaser, guidelines page |
 | Moderation | **Working**: submission queue (oldest first), review page with the author's record and prior decisions, approve / reject / unpublish with reasons, self-review block, report queue (dismiss, or unpublish / remove comment), direct comment removal, moderation log |
 | Social | **Working**: likes (with counts on cards and pages), plain-text comments with tombstones, reports on work and on comments |
-| Admin | Placeholder page only |
+| Admin | **Working**: user search and detail, role changes (last-admin and self-change protection), suspensions (impose, lift, history), audit log with filters, asset catalogue (rename, retire, restore; the editor palette follows it) |
 
 ## Moderating
 
@@ -94,7 +94,19 @@ Signed-in users can like, comment on, and report approved work from its page in 
 **Moderation → Reports**, where a moderator dismisses them or acts (unpublish the work, or remove the comment).
 Moderators can also remove a comment directly from its page.
 
-Next up: admin (user management, roles, suspensions, audit log, asset catalogue).
+## Administering
+
+Make the first admin with `npm run user:set-role -- you@example.com admin`, then open **Admin** in the header:
+
+- **Users** (`/admin/users`): search by email or name, open a user to change their role or suspend them. You can't
+  change your own role or suspend yourself, and the last admin can't be demoted. A suspended user can read but not
+  post, like, comment, submit or report.
+- **Audit log** (`/admin/audit`): every moderation and admin action, filterable by action, actor or target.
+- **Asset catalogue** (`/admin/assets`): retire or restore built-in stamps and effects, or rename them. The editor
+  hides retired ones from its palette; projects that already use them keep working.
+
+Next up: production readiness (email verification and a real mail provider, S3-compatible image storage, scheduled
+orphan cleanup, a shared rate limiter, content scanning, and reviewed guidelines text).
 
 ## Submissions and the gallery
 
@@ -131,5 +143,6 @@ dependencies (`drizzle-orm`, `sharp`, `zod`, `next`) are on patched versions.
 - CSRF protection is a same-origin check on state-changing requests (plus `SameSite=Lax` cookies), not a per-request token.
 - Submissions gain a `thumbnail_image_id`, a partial unique index (one pending per project), and length checks; tags have a format check.
 - Projects carry a `version` (sent as `If-Match`), `stored_images` records its `owner_id`, and `submissions.project_id` is nullable (set to NULL when the project is deleted). Saving a stale version is **412**, not 409.
+- The audit log gains the actions `lift_suspension` and `asset_update` and the target type `asset`; assets get a unique name per kind and length checks.
 - `comments` gains `removed_by` (author or moderator) and checks on body length and tombstone consistency; `reports` gains checks on note length and open/resolved consistency.
 - `submissions` has a DB check constraint for the self-review rule, in addition to the application check.

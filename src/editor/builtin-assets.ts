@@ -81,6 +81,21 @@ export const BUILTIN_EFFECTS: EffectSpec[] = [
 export const STAMPS_BY_ID = new Map(BUILTIN_STAMPS.map((s) => [s.id, s]));
 export const EFFECTS_BY_ID = new Map(BUILTIN_EFFECTS.map((e) => [e.id, e]));
 
+/**
+ * What the palette offers, given the server's list of active assets. Admins can retire an asset;
+ * it then disappears from the palette but keeps working in projects that already use it, and
+ * `inUse` keeps an applied effect visible so it can still be switched off. With no list (offline,
+ * error, or an empty catalogue) everything is offered, so the editor never loses its tools.
+ */
+export function visibleAssets<T extends { id: string }>(
+  items: readonly T[],
+  activeIds: ReadonlySet<string> | null,
+  inUse: ReadonlySet<string> = new Set(),
+): T[] {
+  if (!activeIds || activeIds.size === 0) return [...items];
+  return items.filter((i) => activeIds.has(i.id) || inUse.has(i.id));
+}
+
 export function effectParamsSchema(spec: EffectSpec) {
   const shape: Record<string, z.ZodNumber> = {};
   for (const p of spec.params) shape[p.key] = z.number().min(p.min).max(p.max);

@@ -10,6 +10,8 @@ const reason = z
   .max(REASON_MAX, `Keep the reason under ${REASON_MAX} characters.`)
   .refine((v) => !v.includes("\u0000"), "The reason contains invalid characters.");
 
+export { reason as reasonText };
+
 /** Body for reject and unpublish: the author sees this text, so it is required. */
 export const reasonBodySchema = z.object({ reason });
 

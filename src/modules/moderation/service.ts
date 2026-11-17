@@ -289,7 +289,12 @@ export async function listLog(
   options: { action?: DecisionAction | "remove_comment" | "dismiss_report"; limit?: number; offset?: number } = {},
 ): Promise<{ items: LogEntry[]; total: number }> {
   const limit = Math.min(100, Math.max(1, options.limit ?? 50));
-  const where = options.action ? eq(moderationActions.action, options.action) : undefined;
+  // Moderators see moderation decisions only. Role changes, suspensions and catalogue edits are
+  // admin business and appear only in the admin audit log.
+  const where = and(
+    inArray(moderationActions.action, ["approve", "reject", "unpublish", "remove_comment", "dismiss_report"]),
+    options.action ? eq(moderationActions.action, options.action) : undefined,
+  );
 
   const [totalRow] = await db.select({ n: count() }).from(moderationActions).where(where);
   const rows = await db

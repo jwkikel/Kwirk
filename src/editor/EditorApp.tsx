@@ -4,7 +4,7 @@ import type Konva from "konva";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BUILTIN_EFFECTS, BUILTIN_STAMPS, STAMPS_BY_ID } from "./builtin-assets";
+import { BUILTIN_EFFECTS, BUILTIN_STAMPS, STAMPS_BY_ID, visibleAssets } from "./builtin-assets";
 import { EditorCanvas } from "./EditorCanvas";
 import { downloadBlob, renderStageThumbnail, renderStageToBlob } from "./export";
 import { ALLOWED_IMAGE_TYPES } from "./limits";
@@ -36,6 +36,22 @@ export default function EditorApp({ signedIn, projectId, autoSave }: Props) {
   const dirty = hasUnsavedChanges(s);
 
   const [submitOpen, setSubmitOpen] = useState(false);
+
+  // The admin-managed catalogue decides which built-in stamps and effects the palette offers.
+  // Until it loads (or if it can't), everything is shown.
+  const [activeAssets, setActiveAssets] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/v1/assets")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: { items?: { id: string }[] } | null) => {
+        if (!cancelled && body?.items) setActiveAssets(new Set(body.items.map((i) => i.id)));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const save = async (): Promise<string | null> => {
     const stage = stageRef.current;
@@ -261,7 +277,7 @@ export default function EditorApp({ signedIn, projectId, autoSave }: Props) {
             <section style={panel}>
               <strong>Stamps</strong>
               <div style={{ ...row, marginTop: 8 }}>
-                {BUILTIN_STAMPS.map((st) => (
+                {visibleAssets(BUILTIN_STAMPS, activeAssets).map((st) => (
                   <button
                     key={st.id}
                     title={st.name}
@@ -285,7 +301,7 @@ export default function EditorApp({ signedIn, projectId, autoSave }: Props) {
 
             <section style={panel}>
               <strong>Effects</strong>
-              {BUILTIN_EFFECTS.map((fx) => {
+              {visibleAssets(BUILTIN_EFFECTS, activeAssets, new Set(doc.effects.map((e) => e.assetId))).map((fx) => {
                 const inst = doc.effects.find((e) => e.assetId === fx.id);
                 return (
                   <div key={fx.id} style={{ marginTop: 8 }}>

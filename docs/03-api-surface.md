@@ -32,7 +32,7 @@ JSON REST API under `/api/v1`, cookie-based session auth. Role shorthand: `—` 
 
 | Method | Path | Role | Purpose |
 |---|---|---|---|
-| GET | `/assets?kind=&category=` | — | Stamp, effect, frame catalogue; active only, cacheable |
+| GET | `/assets?kind=&category=` | — | **Implemented.** `{ items: [{ id, kind, name, category }] }`, active assets only, `Cache-Control: public, max-age=60`. The editor reads it on load to decide which built-in stamps and effects to offer; if it can't, it offers all of them. |
 
 Guests call no project or upload endpoint; the guest editor works client-side.
 
@@ -119,13 +119,16 @@ Transitions are **action endpoints**, not a free-form `PATCH status`, so validat
 
 | Method | Path | Role | Purpose |
 |---|---|---|---|
-| GET | `/admin/users?q=&role=` | A | User search |
-| GET | `/admin/users/:id` | A | User detail: role, suspensions, activity counts |
-| PUT | `/admin/users/:id/role` | A | Set role; cannot demote the last admin |
-| POST | `/admin/users/:id/suspensions` | A | Suspend, with reason and optional end |
-| DELETE | `/admin/users/:id/suspensions/:sid` | A | Lift a suspension |
-| GET | `/admin/audit?actor=&action=&target=` | A | Audit log |
-| POST / PATCH | `/admin/assets`, `/admin/assets/:id` | A | Manage catalogue (deactivate, never hard-delete) |
+| GET | `/admin/users?q=&role=&includeDeleted=&limit=&offset=` | A | **Implemented.** `{ items, total }`. `q` matches email or display name, case-insensitively; `%` and `_` are literal. Deleted accounts are hidden unless asked. |
+| GET | `/admin/users/:id` | A | **Implemented.** `{ user }` with role, status, suspension history, and activity counts (projects, submissions by status, comments, likes given, reports filed). |
+| PUT | `/admin/users/:id/role` | A | **Implemented.** Body `{ role, reason? }`. 403 `self_change` for your own account; 409 `last_admin` when it would remove the only admin; 409 `user_deleted`. Setting the current role is a no-op that records nothing. Takes effect immediately. |
+| POST | `/admin/users/:id/suspensions` | A | **Implemented.** Body `{ reason, endsAt? }` (`endsAt` ISO with offset, in the future, at most 5 years; omitted means until lifted). 201 `{ user }`. 403 `self_change`; 409 `already_suspended`; 409 `user_deleted`. |
+| DELETE | `/admin/users/:id/suspensions/:sid` | A | **Implemented.** Ends the suspension now (the row stays as history). 409 `not_active` if it is already over. |
+| GET | `/admin/audit?actor=&action=&target=&limit=&offset=` | A | **Implemented.** The full audit trail, newest first, with user targets labelled. Read-only. |
+| GET | `/admin/assets?kind=&category=` | A | **Implemented.** The whole catalogue, including retired assets and a `builtin` flag. |
+| PATCH | `/admin/assets/:id` | A | **Implemented.** Body `{ name?, category?, active? }` (at least one). Retire with `active: false`. 409 `name_taken` for a duplicate name within a kind. There is no create and no delete (see decision A52 and open question 34). |
+
+Every state-changing admin endpoint writes an audit entry in the same transaction, and a request that changes nothing writes none. `/mod/log` (for moderators) shows only moderation decisions; role changes, suspensions and catalogue edits appear only in `/admin/audit`.
 
 Suspension is admin-only for now; moving it to moderators is a one-line role change.
 
