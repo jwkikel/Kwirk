@@ -1,3 +1,4 @@
+import "@/lib/zod-client"; // must come first: see the note in that file
 import { z } from "zod";
 import { MAX_EFFECTS, MAX_IMAGE_DIMENSION, MAX_LAYERS, MAX_TEXT_LENGTH } from "./limits";
 

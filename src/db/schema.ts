@@ -66,6 +66,9 @@ export const users = pgTable(
     role: userRole("role").notNull().default("user"),
     createdAt: createdAt(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    // Set when the person proves they control `email` (verification link, or a completed password
+    // reset). Cleared whenever the address changes.
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   },
   (t) => ({
     // Case-insensitive uniqueness, so "Admin" cannot impersonate "admin" and emails differing
@@ -88,6 +91,23 @@ export const passwordResetTokens = pgTable(
     usedAt: timestamp("used_at", { withTimezone: true }),
   },
   (t) => ({ userIdx: index("password_reset_tokens_user_idx").on(t.userId) }),
+);
+
+// Single-use, short-lived email verification tokens. Only the hash of the token is stored, along
+// with the address it proves, so a link for an old address cannot verify a new one.
+export const emailVerificationTokens = pgTable(
+  "email_verification_tokens",
+  {
+    id: text("id").primaryKey(), // sha256 of the emailed token
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+  },
+  (t) => ({ userIdx: index("email_verification_tokens_user_idx").on(t.userId) }),
 );
 
 // Not in the original ER diagram: required by the "database-backed sessions" decision (A10).

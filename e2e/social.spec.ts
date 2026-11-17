@@ -18,12 +18,14 @@ async function person(browser: Browser, ip: string, role?: "moderator") {
 }
 
 /** A published piece by a fresh author (approved directly, as moderation is covered elsewhere). */
-async function publishedPiece(browser: Browser, ip: string, title = "Sunset") {
+async function publishedPiece(browser: Browser, ip: string, name = "Sunset") {
   const author = await person(browser, ip);
   const tag = uniqueTag();
+  // Unique, so tests running in parallel never find each other's reports or cards by title.
+  const title = `${name} ${tag.slice(4)}`;
   const id = await submitViaApi(author.page, title, { tags: [tag] });
   await approve(id);
-  return { ...author, id, tag };
+  return { ...author, id, tag, title };
 }
 
 const counts = async (id: string) => {
@@ -259,7 +261,7 @@ test.describe("reports and moderation", () => {
     await expect(piece.page.getByTestId("report-item")).toHaveCount(0);
 
     await mod.page.goto("/mod/reports");
-    await mod.page.getByTestId("report-row").filter({ hasText: "Sunset" }).getByRole("link", { name: "Review" }).click();
+    await mod.page.getByTestId("report-row").filter({ hasText: piece.title }).getByRole("link", { name: "Review" }).click();
     await mod.page.getByRole("button", { name: "Dismiss" }).click();
     await expect(mod.page.getByTestId("report-status")).toHaveAttribute("data-status", "dismissed");
     expect((await piece.page.request.get(`/api/v1/gallery/${piece.id}`)).status()).toBe(200); // still public
@@ -277,7 +279,7 @@ test.describe("reports and moderation", () => {
     }
 
     await mod.page.goto("/mod/reports");
-    const rows = mod.page.getByTestId("report-row").filter({ hasText: "Disputed" });
+    const rows = mod.page.getByTestId("report-row").filter({ hasText: piece.title });
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText("+1 more open");
     await rows.first().getByRole("link", { name: "Review" }).click();

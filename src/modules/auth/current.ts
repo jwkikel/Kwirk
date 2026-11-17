@@ -12,7 +12,7 @@ export interface SessionActor extends Actor {
   sessionId: string | null;
 }
 
-export const GUEST: SessionActor = { id: null, role: "guest", suspended: false, user: null, sessionId: null };
+export const GUEST: SessionActor = { id: null, role: "guest", suspended: false, emailVerified: false, user: null, sessionId: null };
 
 /** The signed-in user for this request, or the guest actor. Safe to call from pages and routes. */
 export async function getActor(): Promise<SessionActor> {
@@ -24,6 +24,7 @@ export async function getActor(): Promise<SessionActor> {
     id: session.user.id,
     role: session.user.role,
     suspended: session.suspended,
+    emailVerified: session.user.emailVerified,
     user: session.user,
     sessionId: session.sessionId,
   };

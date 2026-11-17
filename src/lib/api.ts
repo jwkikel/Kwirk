@@ -20,6 +20,8 @@ interface Options {
   role: Role;
   /** Block suspended users. Default true for state-changing methods. */
   write?: boolean;
+  /** Require a verified email address (public-facing actions: submit, comment, like, report). */
+  verified?: boolean;
 }
 
 interface Ctx<P> {
@@ -45,7 +47,7 @@ export function withApi<P = Record<string, string>>(
       }
       const actor = await getActor();
       const isWrite = options.write ?? !["GET", "HEAD"].includes(req.method);
-      requireRole(actor, options.role, { write: isWrite });
+      requireRole(actor, options.role, { write: isWrite, verified: options.verified });
 
       const params = (routeCtx ? await routeCtx.params : {}) as P;
       const result = await handler({ req, actor, params });

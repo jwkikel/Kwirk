@@ -23,10 +23,23 @@ JSON REST API under `/api/v1`, cookie-based session auth. Role shorthand: `—` 
 | POST | `/auth/logout` | U | Sign out |
 | POST | `/auth/password-reset/request` | — | Send reset email; always 202 |
 | POST | `/auth/password-reset/confirm` | — | Set new password with token |
-| GET | `/me` | U | Current user and role; builds the role-aware header |
+| POST | `/auth/email-verification/request` | U | **Implemented.** Send (or re-send) the confirmation link to the account's address; earlier links stop working. `{ verified, sent }`. 503 `mail_failed` if the mail could not be handed over; 429 after 5 an hour. Allowed while suspended. |
+| POST | `/auth/email-verification/confirm` | — | **Implemented.** Body `{ token }`. Single use, expires after 24 hours, only valid for the address it was sent to. Public (the token is the credential), and it does not sign anyone in. 400 `invalid_or_expired_token`. |
+| GET | `/me` | U | Current user and role (including `emailVerified`); builds the role-aware header |
 | PATCH | `/me` | U | Update display name and email |
 | POST | `/me/password` | U | Change password |
 | DELETE | `/me` | U | Delete account (soft) |
+
+### Verified email
+
+Submitting, commenting, liking (but not unliking), and reporting require a confirmed email address and return **403 `email_unverified`** otherwise. Everything private (editor, projects, uploads, withdrawing, deleting your own comment) works without it. Changing the address clears verification; completing a password reset sets it.
+
+## Operations
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/health` | — | **Implemented.** Readiness: `{ ok: true }` (200) only when the database answers within 3 seconds, otherwise 503. Never cached. |
+| POST | `/internal/maintenance` | `Authorization: Bearer <CRON_SECRET>` | **Implemented.** Housekeeping for a scheduler to call about hourly: deletes uploads never attached to anything (older than a day), expired sessions, and spent or expired reset and verification tokens. Returns counts, or `{ skipped: true }` if another run holds the lock. 404 when `CRON_SECRET` is unset or shorter than 24 characters; 401 for a wrong secret (constant-time comparison). |
 
 ## Editor support
 

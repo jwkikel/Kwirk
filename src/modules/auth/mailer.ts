@@ -1,3 +1,5 @@
+import nodemailer, { type Transporter } from "nodemailer";
+
 export interface Mail {
   to: string;
   subject: string;
@@ -8,22 +10,54 @@ export interface Mailer {
   send(mail: Mail): Promise<void>;
 }
 
-/** Development mailer: prints the message (including reset links) to the server console. */
+/** Development mailer: prints the message (including links) to the server console. */
 class ConsoleMailer implements Mailer {
   async send(mail: Mail): Promise<void> {
     if (process.env.NODE_ENV === "production") {
-      // Fail loudly rather than silently dropping, or logging, password reset links.
-      throw new Error("No mail provider is configured for production.");
+      // Fail loudly rather than silently dropping, or logging, account links.
+      throw new Error("No mail provider is configured for production (set SMTP_URL and MAIL_FROM).");
     }
     console.log(`\n[mail] to: ${mail.to}\n[mail] subject: ${mail.subject}\n${mail.text}\n`);
   }
 }
 
-let current: Mailer = new ConsoleMailer();
+/**
+ * Sends through any SMTP server (Amazon SES, Postmark, Resend, SendGrid, Mailgun, Google Workspace
+ * relay...), so the choice of provider is just configuration: SMTP_URL such as
+ * `smtps://user:password@smtp.example.com:465`, and MAIL_FROM.
+ */
+export class SmtpMailer implements Mailer {
+  private readonly transport: Transporter;
 
-export const getMailer = (): Mailer => current;
+  constructor(
+    smtpUrl: string,
+    private readonly from: string,
+  ) {
+    this.transport = nodemailer.createTransport({
+      url: smtpUrl,
+      // Bounded, so a dead mail server cannot hold a request open for minutes.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
+    });
+  }
 
-/** Swap the mailer (a real provider in production, a capturing fake in tests). */
-export function setMailer(mailer: Mailer): void {
+  async send(mail: Mail): Promise<void> {
+    await this.transport.sendMail({ from: this.from, to: mail.to, subject: mail.subject, text: mail.text });
+  }
+}
+
+let current: Mailer | undefined;
+
+/** SMTP when SMTP_URL is set, otherwise the console (development) mailer. */
+export function getMailer(): Mailer {
+  current ??= process.env.SMTP_URL
+    ? new SmtpMailer(process.env.SMTP_URL, process.env.MAIL_FROM ?? "MegaFlair <no-reply@localhost>")
+    : new ConsoleMailer();
+  return current;
+}
+
+/** Swap the mailer (a capturing fake in tests). */
+export function setMailer(mailer: Mailer | undefined): void {
   current = mailer;
 }

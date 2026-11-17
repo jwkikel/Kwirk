@@ -1,3 +1,4 @@
+import "@/lib/zod-client"; // must come first: see the note in that file
 import { z } from "zod";
 
 // Built-in catalogue used by the guest editor, which makes no server calls. Ids are fixed so

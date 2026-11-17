@@ -28,7 +28,7 @@ export const PUT = withApi<Params>({ role: "user" }, async ({ req, actor, params
   const expected = parseIfMatch(raw);
   if (expected === null) throw new ApiError(400, "invalid_if_match", "If-Match must be a project version number.");
 
-  enforceLimit(projectLimiters.save, actor.id!);
+  await enforceLimit(projectLimiters.save, actor.id!);
   const body = await parseBody(req, updateProjectSchema, MAX_DOCUMENT_BODY_BYTES);
   const project = await updateProject(actor.id!, id, expected, body);
   return Response.json({ project }, { headers: headers(project.version) });

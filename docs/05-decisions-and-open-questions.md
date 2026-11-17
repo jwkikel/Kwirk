@@ -32,8 +32,8 @@
 | A14 | Email and display name are unique case-insensitively; reserved names blocked | Prevents impersonation such as `Admin` vs `admin` |
 | A15 | Account deletion is a soft delete that anonymises the row; the last admin cannot delete themselves | Comments and submissions keep a valid author reference |
 | A16 | Login and reset responses do not reveal whether an email exists; registration does (`email_taken`) | Standard usability trade-off; registration is rate limited |
-| A17 | Rate limiting is in-memory and per process for now | Fine for one instance; swap in Redis behind the same interface before scaling out |
-| A18 | Password reset emails go to the server console in development; production refuses to send until a provider is configured | Fails loudly rather than dropping or logging reset links |
+| A17 | Rate limiting is shared through Redis when `REDIS_URL` is set (a sliding window in one atomic Lua script, keys hashed), and per process otherwise. If Redis is unreachable it falls back to per-process limits rather than failing open or refusing requests. *(Updated in the production-readiness pass; see A57.)* | Limits hold across several instances; an outage degrades them instead of disabling them |
+| A18 | Emails (verification and reset links) go to the server console in development; production sends through any SMTP server (`SMTP_URL`) and refuses to start without one. *(Updated; see A56.)* | Fails loudly rather than dropping or logging links |
 | A19 | Uploaded images are treated as hostile: the format is decoded from the bytes, only PNG/JPEG/WebP are accepted, pixels are decoded and re-encoded, and a 64-megapixel decode budget refuses decompression bombs | The claimed type and filename are ignored; re-encoding drops EXIF/GPS and appended payloads. Verified with hostile-input tests. |
 | A20 | Image bytes sit behind a storage interface; local disk is the only driver so far | Swapping in an S3-compatible driver touches one file |
 | A21 | Images are served through an access-checked API route, not public URLs | Source images and thumbnails are private; only approved snapshots become public |
@@ -69,6 +69,17 @@
 | A51 | Every admin action writes an audit row in the same transaction; a request that changes nothing records nothing; moderators' log shows moderation decisions only | The audit trail is complete and trustworthy, and admin business (roles, suspensions) is not exposed to moderators |
 | A52 | The asset catalogue mirrors the built-in stamps and effects under their fixed ids; admins rename, recategorise, retire and restore them, and never delete | Old projects keep working; the editor hides retired assets from its palette but keeps an applied effect visible so it can be switched off |
 | A53 | The editor reads `GET /assets` on load and fails open (everything is offered if the list is missing or empty) | A catalogue problem can never take the editing tools away |
+| A54 | Email verification links are single-use, expire after 24 hours, are stored only as a hash, and are bound to the address they were sent to; opening the link only shows a button, and pressing it (a POST) confirms | Mail scanners and link previews open links automatically and must not use the token up; changing the address invalidates old links |
+| A55 | Unverified accounts can use the editor and their own projects, but cannot submit, comment, like, or report (403 `email_unverified`, checked in one place). Changing the email clears verification; completing a password reset sets it | Public-facing activity needs a reachable address; private use doesn't |
+| A56 | Email goes out through SMTP (nodemailer), so the provider is configuration only. A failed send never fails registration, but an explicit resend reports 503 | No lock-in to a vendor; the user is told when a resend didn't go out |
+| A57 | The rate limiter's Redis keys are hashes (an email or address is never stored), and the Redis connection is shared by all limiters | Privacy of limiter data; no connection or listener leak (found and fixed during testing) |
+| A58 | The S3 driver treats only "no such key" as a missing image: a missing bucket, bad credentials, or an unreachable server are errors. The bucket must be private; images are only ever served through the access-checked route. `IMAGE_STORAGE=s3` selects it | A misconfiguration is loud, not "every image has vanished"; unapproved work can't be reached by a bucket URL |
+| A59 | The client address for rate limiting is the entry `TRUSTED_PROXY_HOPS` places from the right of `X-Forwarded-For` (default 1; 0 ignores the header) | Only what our own proxies appended is trusted, so a client cannot dodge limits by prepending addresses |
+| A60 | In production the server checks its configuration at startup and exits with a list of everything wrong (https `APP_URL`, SMTP, database, S3 settings when selected); it warns about per-process limits, local image storage, and a missing maintenance secret | A bad deploy fails at once and obviously, instead of failing on a user's request |
+| A61 | Housekeeping (orphaned uploads, expired sessions, spent tokens) is a protected endpoint, `POST /api/v1/internal/maintenance`, called by an external scheduler with a bearer secret. A database advisory lock stops overlapping runs. With no (or a short) secret it does not exist | Works the same on one server or many; no in-process timers to duplicate |
+| A62 | Every response carries a Content-Security-Policy (same-origin only, no framing, no plugins, no eval), plus `nosniff`, `X-Frame-Options`, a referrer policy, a permissions policy, and HSTS in production. Image bytes keep their own stricter `default-src 'none'; sandbox` policy. (`Cross-Origin-Opener-Policy` was tried and dropped: the app opens no popups, and it made browser-driven tests flaky by forcing a browsing-context swap on first navigation.) Zod's JIT is switched off in the browser because it probes for `eval` | The policy is verified against the real app (browsing, editing, exporting) with no violations; a first draft of the policy caught the eval probe |
+| A63 | An image-scanning hook runs on the sanitised bytes of every save, before anything is stored, and fails closed. No scanner is bundled | The operator chooses the service and takes on the legal duties; nothing can bypass the hook |
+| A64 | The database handle connects on first use, not on import | `next build` (and the Docker build) works without a database |
 
 ## Assumptions used in the model
 
@@ -92,14 +103,14 @@
 8. **Hosting constraints:** required cloud, region, or on-premises?
 9. **Team experience:** does it match TypeScript, Next.js, and Postgres?
 10. **Expected scale:** the design suits many thousands of users; far more needs revisiting caching and storage.
-11. **Automated content scanning:** needed before public launch? Legal reporting duties for user-hosted images vary by jurisdiction and should be reviewed.
-12. **Email verification:** not implemented. Accounts can sign up with any address, and a typo'd address cannot receive a password reset. Needed before email is trusted for anything else (notifications, moderator contact).
-13. **Mail provider:** which service sends reset emails in production (Resend, Postmark, SES)?
-14. **Client IP trust:** rate limits key on `X-Forwarded-For`. The production edge proxy must overwrite that header, or clients can spoof it to dodge limits.
-15. **Object storage for production:** only the local-disk driver exists. Pick an S3-compatible service and add a driver (`ImageStorage` in `src/modules/images/storage.ts`) before deploying to more than one server. `minio/minio` is no longer published on Docker Hub, so it is not an easy local stand-in.
-16. **Orphan cleanup is not scheduled:** `pruneOrphanImages()` removes uploads never attached to anything (for example a closed tab mid-save), and is tested, but nothing runs it yet. It needs a scheduler (cron or the job queue).
+11. **Automated content scanning:** needed before public launch? Legal reporting duties for user-hosted images vary by jurisdiction and should be reviewed. (The hook exists; see question 40.)
+12. ~~Email verification~~ **Done** (A54, A55). Notifications and moderator contact can now rely on a confirmed address. Still open: an unverified account can sit unused forever; there is no clean-up of never-verified accounts.
+13. ~~Mail provider~~ **Chosen by configuration**: any SMTP service (SES, Postmark, Resend, SendGrid...). The operator picks one and sets `SMTP_URL` and `MAIL_FROM` (see question 43 for deliverability).
+14. ~~Client IP trust~~ **Configurable** (A59): set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app, and make sure the outermost one appends the real client address.
+15. ~~Object storage~~ **Driver built and tested** (A58) against an S3-compatible server. The operator must pick a real service (S3, R2, B2, Garage...), create a private bucket, and set the `S3_*` variables. The compose file's `s3` service is a test double only.
+16. ~~Orphan cleanup not scheduled~~ **Built, needs scheduling by the operator** (A61): call the maintenance endpoint about hourly (see question 39).
 17. **Automatic autosave for projects:** saving is explicit (Save button, with an unsaved-changes warning). Autosaving to the server is possible on top of the version check, but raises the volume of writes.
-18. **Image scanning:** uploads are sanitised but not scanned for abusive content. Open question 11 applies directly now that users can store images.
+18. **Image scanning:** uploads are sanitised but not scanned for abusive content. Open question 11 applies directly now that users can store images. (Hook only; see question 40.)
 19. **Moderators are made with `npm run user:set-role`.** An admin UI for roles comes with the admin phase.
 20. **The guidelines text is a placeholder.** `/guidelines` has sensible baseline rules, but it needs real review (including copyright and takedown handling) before public launch.
 21. **Tag autocomplete has no UI yet.** `GET /tags` works; the submit dialog takes free-text tags.
@@ -120,6 +131,13 @@
 36. **No admin action to delete or anonymise a user, reset a password, or revoke sessions.** Only role and suspension controls exist. The `user:set-role` script remains the way to create the first admin.
 37. **Suspending an admin is allowed** (only yourself is blocked). If every other admin were suspended the site would keep working but nobody could administer writes; consider a rule if the admin team grows.
 38. **The audit log has no export or retention policy,** and the full list is only paged, not searchable by reason text.
+39. **The maintenance job must be scheduled by whoever deploys.** Set `CRON_SECRET` (24+ characters) and have a scheduler (cron, a platform scheduler, a CI job) `POST /api/v1/internal/maintenance` with `Authorization: Bearer <secret>` about hourly. Until then orphaned uploads and expired rows accumulate (the server warns at startup).
+40. **No content scanner is installed.** The hook (`src/modules/images/scan.ts`) is in place and fails closed, but choosing a service (hash matching for illegal imagery, a classifier for nudity or violence) and the reporting duties that come with it is a legal and product decision. Do this before a public launch.
+41. **A nonce-based Content-Security-Policy** would drop `'unsafe-inline'` for scripts. It needs a `proxy.ts` that issues a nonce per request and makes every page dynamically rendered. The current policy already blocks other origins, framing, plugins, and eval.
+42. **Local test doubles:** the compose `s3` (adobe/s3mock) and Redis are for development and CI. The S3 driver is tested against that mock, so try it once against the real service before launch (path-style versus virtual-hosted addressing and checksum behaviour differ between providers; both are configurable).
+43. **Email deliverability is the operator's job:** set up SPF, DKIM and DMARC for the sending domain, and decide how to handle bounces and complaints. Verification and reset mails that land in spam look like a broken site.
+44. **Registration still reveals whether an email is taken** (`email_taken`, A16), which allows probing for accounts (rate limited per address). Hiding it would mean a "check your email" flow for sign-up, now that verification exists.
+45. **Not covered by this pass:** database backups and restore drills, log aggregation and error monitoring (`onRequestError` is the hook), uptime alerts, a staging environment, running migrations as a controlled deploy step (the script exists), secrets management, and load testing.
 
 ## Suggested next steps
 

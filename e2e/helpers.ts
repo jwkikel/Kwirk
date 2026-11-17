@@ -105,8 +105,26 @@ export async function cleanup() {
   }
 }
 
-/** Register through the real UI and leave the page signed in. */
-export async function signUp(page: Page, user: TestUser, next = "/") {
+/** Insert a verification token we know the plaintext of, standing in for the emailed link. */
+export async function insertVerificationToken(email: string, expiresInMs = 3600_000): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  const id = createHash("sha256").update(token).digest("hex");
+  const [u] = await sql`SELECT id, email FROM users WHERE lower(email) = ${email.toLowerCase()}`;
+  if (!u) throw new Error(`No user ${email}`);
+  await sql`INSERT INTO email_verification_tokens (id, user_id, email, expires_at)
+            VALUES (${id}, ${u.id}, ${u.email}, now() + ${expiresInMs / 1000} * interval '1 second')`;
+  return token;
+}
+
+export const isVerified = async (email: string) =>
+  (await sql`SELECT email_verified_at FROM users WHERE lower(email) = ${email.toLowerCase()}`)[0]?.email_verified_at != null;
+
+/**
+ * Register through the real UI and leave the page signed in. The address is then marked verified
+ * (as if the person had clicked the emailed link) so tests can use public features; pass
+ * `{ verify: false }` to stay unverified.
+ */
+export async function signUp(page: Page, user: TestUser, next = "/", opts: { verify?: boolean } = {}) {
   await page.goto(`/sign-in?mode=signup&next=${encodeURIComponent(next)}`);
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Display name").fill(user.displayName);
@@ -119,6 +137,7 @@ export async function signUp(page: Page, user: TestUser, next = "/") {
     const [row] = await sql`SELECT id FROM users WHERE lower(email) = ${user.email.toLowerCase()}`;
     if (row) createdIds.add(row.id as string);
   }
+  if (opts.verify !== false) await sql`UPDATE users SET email_verified_at = now() WHERE lower(email) = ${user.email.toLowerCase()}`;
 }
 
 export async function signIn(page: Page, user: TestUser, next = "/") {

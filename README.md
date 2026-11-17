@@ -7,7 +7,7 @@ Design documents: [docs/](docs/README.md).
 ## Prerequisites
 
 - Node.js 20+ (22 recommended) and npm
-- Docker (for local Postgres; Redis is opt-in)
+- Docker (for local Postgres, Redis, and a test S3 server)
 
 ## Getting started
 
@@ -23,11 +23,9 @@ On Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`.
 
 Run `npm run db:generate` only after changing `src/db/schema.ts`; it writes a new migration into `drizzle/`.
 
-Redis is not needed yet. When rate limiting is built: `docker compose --profile redis up -d`.
-
-**Object storage:** none is configured. The `minio/minio` image is no longer published on Docker Hub and its
-quay.io mirror requires authentication, so pick an S3-compatible store when the image upload pipeline is built.
-The `S3_*` values in `.env.example` are placeholders until then.
+`services:up` starts Postgres, Redis (shared rate limits; used when `REDIS_URL` is set), and a test S3 server on
+port 9090 (only used when `IMAGE_STORAGE=s3`, and by the S3 tests). Development defaults to images on local disk
+and per-process rate limits, so only Postgres is required to run the app.
 
 ## Scripts
 
@@ -36,9 +34,10 @@ The `S3_*` values in `.env.example` are placeholders until then.
 | `npm run dev` | Start Next.js at http://localhost:3000 (needs Postgres: `npm run services:up`) |
 | `npm run typecheck` | TypeScript check |
 | `npm test` | Unit tests (Vitest); no services needed |
-| `npm run test:db` | Database integration tests against a separate `megaflair_test` database (created and migrated automatically). Needs `services:up`. |
+| `npm run test:db` | Integration tests against a separate `megaflair_test` database (created and migrated automatically), plus Redis (database 15) and the S3 test server. Needs `services:up`. |
 | `npm run e2e` | End-to-end tests (Playwright). First run: `npx playwright install chromium`. Builds and starts a production server itself, or reuses whatever is on port 3000. Needs `services:up` and `db:migrate`. |
-| `npm run db:generate` / `db:migrate` | Create and apply Drizzle migrations |
+| `npm run db:generate` / `db:migrate` | Create and apply Drizzle migrations (development) |
+| `npm run db:deploy` | Apply migrations using only runtime dependencies (what the production image runs) |
 | `npm run user:set-role -- <email> <role>` | Set a user's role (`user`, `moderator`, `admin`). This is how the first admin is created. |
 
 ## Accounts
@@ -49,9 +48,41 @@ Register and sign in at `/sign-in`. To make yourself an admin (there is no admin
 npm run user:set-role -- you@example.com admin
 ```
 
-Password-reset emails are printed to the **server console** in development (look for `[mail]` lines running
-`npm run dev`). A production build refuses to send until a real mail provider is configured in
-`src/modules/auth/mailer.ts`.
+New accounts must confirm their email address before they can submit work, comment, like, or report (the editor and
+your own projects work without it). Verification and password-reset emails are printed to the **server console** in
+development (look for `[mail]` lines running `npm run dev`); to try the link, copy it from there. In production they
+are sent through the SMTP server named by `SMTP_URL`.
+
+## Deploying
+
+A `Dockerfile` builds the production image, and `.github/workflows/ci.yml` runs the type check, all three test
+suites, a dependency audit, and the image build on every push.
+
+```bash
+docker build -t megaflair .
+docker run --rm --env-file .env.production megaflair node scripts/migrate.mjs   # apply migrations
+docker run -d -p 3000:3000 --env-file .env.production megaflair                 # run the app
+```
+
+Put the app behind a reverse proxy that terminates HTTPS and appends the client address to `X-Forwarded-For`.
+**Required settings** (the app exits at startup, listing what is wrong, if any is missing or unsafe):
+
+| Setting | Meaning |
+|---|---|
+| `DATABASE_URL` | Postgres connection string |
+| `APP_URL` | Public site address, **https** (used in email links) |
+| `SMTP_URL`, `MAIL_FROM` | Any SMTP provider, e.g. `smtps://user:pass@smtp.example.com:465` |
+| `IMAGE_STORAGE=s3` + `S3_*` | Required if you run more than one server; the bucket must be **private** |
+
+**Recommended:** `REDIS_URL` (limits shared across servers), `TRUSTED_PROXY_HOPS` (how many proxies sit in front;
+default 1), and `CRON_SECRET` with a scheduler calling the maintenance endpoint about hourly:
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://your.site/api/v1/internal/maintenance
+```
+
+See `.env.example` for every setting, and `docs/05` (open questions 39 to 45) for what a launch still needs: a content
+scanner, scheduling, email deliverability, backups, and monitoring.
 
 ## Layout
 
@@ -76,6 +107,7 @@ src/modules/     domain modules (see its README)
 | Submissions and gallery | **Working**: submit from the editor, My Submissions and private preview, withdraw, resubmit, public gallery with sorting, tag filter and paging, item pages, author profiles, home-page teaser, guidelines page |
 | Moderation | **Working**: submission queue (oldest first), review page with the author's record and prior decisions, approve / reject / unpublish with reasons, self-review block, report queue (dismiss, or unpublish / remove comment), direct comment removal, moderation log |
 | Social | **Working**: likes (with counts on cards and pages), plain-text comments with tombstones, reports on work and on comments |
+| Production readiness | **Built and tested**: email verification (SMTP), Redis-shared rate limits, S3-compatible image storage, startup configuration check, security headers and CSP, maintenance endpoint, image-scanner hook, Dockerfile, CI. **Needs the operator**: SMTP and S3 accounts, a scheduler, a scanner choice, reviewed guidelines |
 | Admin | **Working**: user search and detail, role changes (last-admin and self-change protection), suspensions (impose, lift, history), audit log with filters, asset catalogue (rename, retire, restore; the editor palette follows it) |
 
 ## Moderating
@@ -105,8 +137,8 @@ Make the first admin with `npm run user:set-role -- you@example.com admin`, then
 - **Asset catalogue** (`/admin/assets`): retire or restore built-in stamps and effects, or rename them. The editor
   hides retired ones from its palette; projects that already use them keep working.
 
-Next up: production readiness (email verification and a real mail provider, S3-compatible image storage, scheduled
-orphan cleanup, a shared rate limiter, content scanning, and reviewed guidelines text).
+Still to do before a public launch (see `docs/05`, questions 20 and 39 to 45): reviewed guidelines text, choosing and
+installing a content scanner, scheduling the maintenance job, email deliverability setup, backups and monitoring.
 
 ## Submissions and the gallery
 

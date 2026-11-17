@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, ne, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, suspensions, users } from "@/db/schema";
 import { hashToken, looksLikeToken, newToken } from "./tokens";
@@ -11,6 +11,7 @@ export interface PublicUser {
   email: string;
   displayName: string;
   role: "user" | "moderator" | "admin";
+  emailVerified: boolean;
 }
 
 export interface SessionInfo {
@@ -56,6 +57,7 @@ export async function findSession(token: string, now: Date = new Date()): Promis
       email: users.email,
       displayName: users.displayName,
       role: users.role,
+      emailVerified: sql<boolean>`${users.emailVerifiedAt} is not null`,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -64,7 +66,7 @@ export async function findSession(token: string, now: Date = new Date()): Promis
   if (!row) return null;
   return {
     sessionId: row.sessionId,
-    user: { id: row.id, email: row.email, displayName: row.displayName, role: row.role },
+    user: { id: row.id, email: row.email, displayName: row.displayName, role: row.role, emailVerified: row.emailVerified },
     suspended: await isSuspended(row.id, now),
   };
 }

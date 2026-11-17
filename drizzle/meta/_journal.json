@@ -43,6 +43,13 @@
       "when": 1794924863007,
       "tag": "0005_wandering_unicorn",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794926679105,
+      "tag": "0006_sparkling_gabe_jones",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { assets, projects, storedImages, submissions } from "@/db/schema";
 import { HttpError, hasRole } from "@/lib/authz";
 import { type ProcessOptions, processImage } from "./process";
+import { getScanner } from "./scan";
 import { getStorage, newStorageKey } from "./storage";
 
 export type StoredImage = typeof storedImages.$inferSelect;
@@ -19,6 +20,19 @@ export async function saveImage(
   options?: ProcessOptions,
 ): Promise<StoredImage> {
   const processed = await processImage(input, options);
+
+  // Content scanning (a no-op until the operator installs a scanner). Fails closed: if the scanner
+  // can't answer, the image is not stored, rather than being let through unchecked.
+  let verdict;
+  try {
+    verdict = await getScanner().scan(processed.data, { ownerId });
+  } catch (e) {
+    console.error("Image scanner failed", e);
+    throw new HttpError(503, "scan_unavailable", "We couldn't check that image right now. Please try again shortly.");
+  }
+  if (!verdict.ok) {
+    throw new HttpError(422, "image_rejected", "That image can't be used. See the content guidelines.");
+  }
 
   const [usage] = await db
     .select({ bytes: sql<number>`coalesce(sum(${storedImages.byteSize}), 0)::int` })

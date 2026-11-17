@@ -2,6 +2,7 @@ import Link from "next/link";
 import { hasRole } from "@/lib/authz";
 import { getActor } from "@/modules/auth/current";
 import SignOutButton from "./SignOutButton";
+import VerifyBanner from "./VerifyBanner";
 
 // Role-aware navigation (docs/01-pages-and-navigation.md). Links only; real access control is
 // enforced by the pages and API routes themselves.
@@ -10,6 +11,8 @@ export default async function SiteHeader() {
   const nav = { display: "flex", gap: 16, alignItems: "center", padding: 16, flexWrap: "wrap" } as const;
 
   return (
+    <>
+    {actor.user && !actor.emailVerified && <VerifyBanner email={actor.user.email} />}
     <header style={nav}>
       <Link href="/">Home</Link>
       <Link href="/editor">Editor</Link>
@@ -36,5 +39,6 @@ export default async function SiteHeader() {
         )}
       </span>
     </header>
+    </>
   );
 }

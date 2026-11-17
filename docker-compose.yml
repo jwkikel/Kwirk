@@ -13,15 +13,23 @@ services:
       timeout: 3s
       retries: 20
 
-  # Opt-in until rate limiting is built:  docker compose --profile redis up -d
+  # Shared rate limiting (set REDIS_URL to use it; without it limits are per process).
   redis:
     image: redis:7
-    profiles: ["redis"]
     ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
-  # Object storage: intentionally absent. The minio/minio image is no longer published on Docker
-  # Hub, and its quay.io mirror requires authentication. Choose an S3-compatible store when the
-  # image upload pipeline is built (see README).
+  # An S3-compatible server for trying the S3 storage driver and running its tests locally.
+  # It is a test double: keep real images on a real S3-compatible service in production.
+  s3:
+    image: adobe/s3mock:latest
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: megaflair,megaflair-test
+    ports: ["9090:9090"]
 
 volumes:
   pgdata:

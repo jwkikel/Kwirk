@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.data
+.env
+.env.*
+!.env.example
+test-results
+playwright-report
+*.tsbuildinfo
+docs
+e2e
+**/*.test.ts
+**/*.int.test.ts
+Dockerfile
+.dockerignore

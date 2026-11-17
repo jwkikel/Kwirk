@@ -8,10 +8,10 @@ export const GET = withApi<{ id: string }>({ role: "guest" }, async ({ req, acto
   listComments(assertUuid(params.id), actor.id, validateFields(commentListQuerySchema, queryOf(req))),
 );
 
-export const POST = withApi<{ id: string }>({ role: "user" }, async ({ req, actor, params }) => {
+export const POST = withApi<{ id: string }>({ role: "user", verified: true }, async ({ req, actor, params }) => {
   const id = assertUuid(params.id);
   const { body } = await parseBody(req, commentBodySchema);
-  enforceLimit(socialLimiters.comment, actor.id!);
+  await enforceLimit(socialLimiters.comment, actor.id!);
   const result = await postComment(actor.id!, id, body);
   return Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
 });

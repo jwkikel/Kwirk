@@ -14,16 +14,20 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
+    "db:deploy": "node scripts/migrate.mjs",
     "user:set-role": "node scripts/set-role.mjs",
     "services:up": "docker compose up -d",
     "services:down": "docker compose down"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1170.0",
     "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",
     "idb": "^8.0.0",
+    "ioredis": "^6.0.0",
     "konva": "^9.3.0",
     "next": "^16.4.6",
+    "nodemailer": "^10.6.0",
     "postgres": "^3.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -35,9 +39,12 @@
   "devDependencies": {
     "@playwright/test": "^1.48.0",
     "@types/node": "^22.0.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/smtp-server": "^3.5.13",
     "drizzle-kit": "^0.31.11",
+    "smtp-server": "^3.21.6",
     "typescript": "^5.6.0",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"

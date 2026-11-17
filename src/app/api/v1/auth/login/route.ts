@@ -8,11 +8,11 @@ export const POST = withApi({ role: "guest" }, async ({ req }) => {
   const body = await parseBody(req, loginSchema);
   const ip = clientIp(req);
   const accountKey = `${ip}|${body.email}`;
-  enforceLimit(limiters.loginPerIp, ip);
-  enforceLimit(limiters.loginPerAccount, accountKey);
+  await enforceLimit(limiters.loginPerIp, ip);
+  await enforceLimit(limiters.loginPerAccount, accountKey);
 
   const { user, session } = await loginUser(body.email, body.password);
-  limiters.loginPerAccount.reset(accountKey); // a correct password clears the guess counter
+  await limiters.loginPerAccount.reset(accountKey); // a correct password clears the guess counter
   await setSessionCookie(session.token, session.expiresAt);
   return { user };
 });

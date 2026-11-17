@@ -8,7 +8,7 @@ export const GET = withApi({ role: "user" }, async ({ actor }) => ({
 }));
 
 export const POST = withApi({ role: "user" }, async ({ req, actor }) => {
-  enforceLimit(projectLimiters.save, actor.id!);
+  await enforceLimit(projectLimiters.save, actor.id!);
   const body = await parseBody(req, createProjectSchema, MAX_DOCUMENT_BODY_BYTES);
   const project = await createProject(actor.id!, body);
   return Response.json(

@@ -13,6 +13,7 @@ const PUBLIC_COLUMNS = {
   email: users.email,
   displayName: users.displayName,
   role: users.role,
+  emailVerified: sql<boolean>`${users.emailVerifiedAt} is not null`,
 };
 
 export const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -102,6 +103,8 @@ export async function updateProfile(
       .set({
         ...(patch.displayName !== undefined && { displayName: patch.displayName }),
         ...(newEmail !== undefined && { email: newEmail }),
+        // A new address has not been proven yet.
+        ...(newEmail !== undefined && newEmail !== current.email && { emailVerifiedAt: null }),
       })
       .where(eq(users.id, userId))
       .returning(PUBLIC_COLUMNS);
@@ -212,7 +215,8 @@ export async function confirmPasswordReset(token: string, newPassword: string): 
     }
     await tx
       .update(users)
-      .set({ passwordHash })
+      // Receiving the reset link also proves control of the address.
+      .set({ passwordHash, emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` })
       .where(and(eq(users.id, claimed.userId), isNull(users.deletedAt)));
     await tx.delete(sessions).where(eq(sessions.userId, claimed.userId));
   });

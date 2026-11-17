@@ -4,7 +4,7 @@ import { confirmPasswordReset } from "@/modules/auth/service";
 import { resetConfirmSchema } from "@/modules/auth/validation";
 
 export const POST = withApi({ role: "guest" }, async ({ req }) => {
-  enforceLimit(limiters.resetConfirm, clientIp(req));
+  await enforceLimit(limiters.resetConfirm, clientIp(req));
   const { token, newPassword } = await parseBody(req, resetConfirmSchema);
   await confirmPasswordReset(token, newPassword);
   return { ok: true };

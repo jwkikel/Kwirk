@@ -15,5 +15,7 @@ export default defineConfig({
     url: "http://localhost:3000/api/v1/health",
     reuseExistingServer: true,
     timeout: 240_000,
+    // The production configuration check (https APP_URL, SMTP, ...) doesn't apply to a test server.
+    env: { SKIP_CONFIG_CHECK: "1" },
   },
 });

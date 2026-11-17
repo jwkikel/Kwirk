@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { ApiError } from "@/lib/errors";
-import type { RateLimiter } from "@/lib/rate-limit";
+import type { Limiter } from "@/lib/rate-limit";
 
 // Request parsing helpers. Kept free of database and session imports so they can be unit tested
 // on their own; `api.ts` re-exports them for route handlers.
@@ -106,15 +106,34 @@ export function validateFields<S extends z.ZodType>(schema: S, raw: unknown): z.
 export const queryOf = (req: Request): Record<string, string> =>
   Object.fromEntries(new URL(req.url).searchParams);
 
-/** Best-effort client IP. The edge proxy in production must overwrite X-Forwarded-For. */
-export function clientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || req.headers.get("x-real-ip") || "unknown";
+/**
+ * The client's address as seen by the outermost trusted proxy.
+ *
+ * Each proxy appends the address it received the connection from to X-Forwarded-For, so only
+ * entries added by *our* proxies can be trusted; anything a client put at the front is theirs.
+ * `hops` is how many trusted proxies sit in front of the app (TRUSTED_PROXY_HOPS, default 1): the
+ * client is the entry that many places from the right. 0 ignores forwarding headers entirely.
+ */
+export function clientIp(req: Request, hops = trustedProxyHops()): string {
+  if (hops <= 0) return "unknown";
+  const entries = (req.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean);
+  // Fewer entries than hops means the request did not pass through all the proxies we expect;
+  // fall back to the leftmost entry we do have rather than a shared "unknown" bucket.
+  const picked = entries[Math.max(0, entries.length - hops)] ?? req.headers.get("x-real-ip")?.trim();
+  return picked || "unknown";
+}
+
+function trustedProxyHops(): number {
+  const n = Number(process.env.TRUSTED_PROXY_HOPS ?? "1");
+  return Number.isInteger(n) && n >= 0 ? n : 1;
 }
 
 /** Count an attempt against `limiter`; throws 429 with Retry-After when over the limit. */
-export function enforceLimit(limiter: RateLimiter, key: string): void {
-  const r = limiter.check(key);
+export async function enforceLimit(limiter: Limiter, key: string): Promise<void> {
+  const r = await limiter.check(key);
   if (!r.ok) {
     throw new ApiError(429, "rate_limited", "Too many attempts. Please try again later.", undefined, {
       "Retry-After": String(r.retryAfterSec),

@@ -5,7 +5,7 @@ import { projectLimiters } from "@/modules/projects/limits";
 
 // Upload a source image. The bytes are validated and re-encoded; the claimed type is ignored.
 export const POST = withApi({ role: "user" }, async ({ req, actor }) => {
-  enforceLimit(projectLimiters.upload, actor.id!);
+  await enforceLimit(projectLimiters.upload, actor.id!);
   const bytes = await readUpload(req, MAX_UPLOAD_BYTES);
   const image = await saveImage(actor.id!, bytes);
   return Response.json(

@@ -1,13 +1,22 @@
-// In-memory sliding-window limiter. It is per server process, which is adequate for a single
-// instance and local development. Before running multiple instances, back it with the Redis
-// store from the tech-stack doc, keeping this same interface.
+// Sliding-window rate limiting.
+//
+// `RateLimiter` is the in-memory implementation: per server process, which is right for a single
+// instance, local development and tests. `createLimiter` (src/lib/limiter.ts) returns a Redis-backed
+// limiter shared across instances when REDIS_URL is set. Both satisfy `Limiter`.
 
 export interface RateLimitResult {
   ok: boolean;
   retryAfterSec: number;
 }
 
-export class RateLimiter {
+export interface Limiter {
+  /** Record an attempt for `key`; reports whether it is within the limit. */
+  check(key: string): RateLimitResult | Promise<RateLimitResult>;
+  /** Forget a key, e.g. after a successful login. */
+  reset(key: string): void | Promise<void>;
+}
+
+export class RateLimiter implements Limiter {
   private hits = new Map<string, number[]>();
   private calls = 0;
 
@@ -17,7 +26,6 @@ export class RateLimiter {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** Record an attempt for `key`; reports whether it is within the limit. */
   check(key: string): RateLimitResult {
     const t = this.now();
     const recent = (this.hits.get(key) ?? []).filter((h) => t - h < this.windowMs);
@@ -34,7 +42,6 @@ export class RateLimiter {
     return { ok: true, retryAfterSec: 0 };
   }
 
-  /** Forget a key, e.g. after a successful login. */
   reset(key: string): void {
     this.hits.delete(key);
   }

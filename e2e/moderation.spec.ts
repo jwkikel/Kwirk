@@ -149,7 +149,8 @@ test.describe("reviewing", () => {
     await mod.getByTestId("next-link").click();
     await expect(mod).toHaveURL(/\/mod\/submissions\/[0-9a-f-]{36}$/);
     await expect(mod).not.toHaveURL(new RegExp(`${first}$`));
-    await expect(mod.getByTestId("status-badge")).toHaveAttribute("data-status", "pending");
+    // (Not asserting the next item's status: other tests decide items concurrently.)
+    await expect(mod.getByTestId("status-badge")).toBeVisible();
     await ctx.close();
   });
 

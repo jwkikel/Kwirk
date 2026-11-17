@@ -8,9 +8,9 @@ import { projectLimiters } from "@/modules/projects/limits";
 // Submit a project to the gallery. Multipart: `file` is the rendered image (this is exactly what
 // moderators review and what is published); `title`, `description`, `tags` (JSON array) and
 // `guidelinesAccepted` ("true") are text fields.
-export const POST = withApi<{ id: string }>({ role: "user" }, async ({ req, actor, params }) => {
+export const POST = withApi<{ id: string }>({ role: "user", verified: true }, async ({ req, actor, params }) => {
   const projectId = assertUuid(params.id);
-  enforceLimit(projectLimiters.submit, actor.id!);
+  await enforceLimit(projectLimiters.submit, actor.id!);
 
   const { file, fields } = await readMultipart(req, MAX_UPLOAD_BYTES);
   const { title, description, tags } = validateFields(submissionFieldsSchema, decodeSubmissionFields(fields));
