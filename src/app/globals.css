@@ -1,0 +1,15 @@
+/* Follow the OS light/dark setting; let the browser pick matching default colors. */
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: Canvas;
+  color: CanvasText;
+}
+
+a {
+  color: LinkText;
+}

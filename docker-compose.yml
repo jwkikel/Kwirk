@@ -1,0 +1,27 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: megaflair
+      POSTGRES_PASSWORD: megaflair
+      POSTGRES_DB: megaflair
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U megaflair"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Opt-in until rate limiting is built:  docker compose --profile redis up -d
+  redis:
+    image: redis:7
+    profiles: ["redis"]
+    ports: ["6379:6379"]
+
+  # Object storage: intentionally absent. The minio/minio image is no longer published on Docker
+  # Hub, and its quay.io mirror requires authentication. Choose an S3-compatible store when the
+  # image upload pipeline is built (see README).
+
+volumes:
+  pgdata:
