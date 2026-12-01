@@ -30,8 +30,21 @@ const securityHeaders = [
   ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
 ];
 
+// Hosts other than `localhost` that may load the development server. Next blocks its dev scripts
+// for any other host, which leaves pages un-hydrated (buttons dead) with only a note in the server
+// log. 127.0.0.1 is the usual alternative; add more (a LAN address, a tunnel name) with
+// DEV_ALLOWED_ORIGINS=host1,host2. This has no effect on a production server.
+const allowedDevOrigins = [
+  "127.0.0.1",
+  ...(process.env.DEV_ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((h) => h.trim())
+    .filter(Boolean),
+];
+
 const config: NextConfig = {
   reactStrictMode: true,
+  allowedDevOrigins,
   poweredByHeader: false,
   // Native modules must stay external to the server bundle.
   serverExternalPackages: ["sharp", "@node-rs/argon2"],

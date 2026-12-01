@@ -27,6 +27,24 @@ Run `npm run db:generate` only after changing `src/db/schema.ts`; it writes a ne
 port 9090 (only used when `IMAGE_STORAGE=s3`, and by the S3 tests). Development defaults to images on local disk
 and per-process rate limits, so only Postgres is required to run the app.
 
+## Troubleshooting
+
+**Buttons (including Sign in) do nothing.** They stay disabled until the page's scripts have started. If a yellow
+"still loading its scripts" notice appears at the bottom of the page, the scripts were blocked. The usual cause in
+development is opening the site from an address the dev server doesn't know. Use **http://localhost:3000** or
+**http://127.0.0.1:3000**. For another host (a network address, a tunnel name), add it to `.env.local` and restart
+`npm run dev`:
+
+```
+DEV_ALLOWED_ORIGINS=192.168.1.20,my-tunnel.example.dev
+```
+
+Other causes: a browser extension blocking scripts, or an old tab from before a restart (reload it). The server log
+says `Blocked cross-origin request to Next.js dev resource` when it is the host.
+
+**Signed in, but the header still says "Sign in".** Cookies from a production build (`npm start`) are marked
+`Secure`, which browsers other than Chrome and Firefox refuse over plain `http`. Use `npm run dev` locally.
+
 ## Scripts
 
 | Script | Purpose |

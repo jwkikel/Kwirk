@@ -13,3 +13,25 @@ body {
 a {
   color: LinkText;
 }
+
+/* Shown only if the page's scripts haven't started after a few seconds (see HydrationHint). It is
+   part of the server-rendered HTML and hidden by default, so it needs no JavaScript to appear. */
+.hydration-hint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  padding: 10px 16px;
+  background: #fff4d6;
+  color: #4a3a00;
+  font-size: 14px;
+  visibility: hidden;
+  animation: hydration-hint-show 0s linear 4s forwards;
+}
+
+@keyframes hydration-hint-show {
+  to {
+    visibility: visible;
+  }
+}

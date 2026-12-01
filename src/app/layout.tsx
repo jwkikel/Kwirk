@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import HydrationHint from "@/components/HydrationHint";
 import SiteHeader from "@/components/SiteHeader";
 import "./globals.css";
 
@@ -10,6 +11,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <SiteHeader />
         <main style={{ padding: 16 }}>{children}</main>
+        <HydrationHint />
       </body>
     </html>
   );
