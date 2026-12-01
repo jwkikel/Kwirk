@@ -9,6 +9,8 @@ test.describe("email verification", () => {
     const u = newUser();
     await signUp(page, u, "/", { verify: false });
     await expect(page.getByTestId("verify-banner")).toContainText(u.email);
+    // A production build never offers the development shortcut, in the page or the API.
+    await expect(page.getByTestId("verify-banner")).not.toContainText("Development mode");
     expect(await isVerified(u.email)).toBe(false);
 
     // Private features still work…

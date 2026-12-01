@@ -57,6 +57,15 @@ export function getMailer(): Mailer {
   return current;
 }
 
+/**
+ * True only on a development server that has no SMTP configured, where "sending" an email just
+ * prints it to the server console. Used to show confirmation links in the page itself, since
+ * nobody has an inbox to check. Never true in production or when a mailer has been swapped in.
+ */
+export function isDevConsoleMailer(): boolean {
+  return process.env.NODE_ENV === "development" && getMailer() instanceof ConsoleMailer;
+}
+
 /** Swap the mailer (a capturing fake in tests). */
 export function setMailer(mailer: Mailer | undefined): void {
   current = mailer;

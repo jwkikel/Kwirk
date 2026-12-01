@@ -42,6 +42,9 @@ DEV_ALLOWED_ORIGINS=192.168.1.20,my-tunnel.example.dev
 Other causes: a browser extension blocking scripts, or an old tab from before a restart (reload it). The server log
 says `Blocked cross-origin request to Next.js dev resource` when it is the host.
 
+**"Submit to gallery" does nothing, or says to verify your email.** Public actions need a confirmed email address; see
+**Accounts** above for how to confirm one in development.
+
 **Signed in, but the header still says "Sign in".** Cookies from a production build (`npm start`) are marked
 `Secure`, which browsers other than Chrome and Firefox refuse over plain `http`. Use `npm run dev` locally.
 
@@ -53,7 +56,7 @@ says `Blocked cross-origin request to Next.js dev resource` when it is the host.
 | `npm run typecheck` | TypeScript check |
 | `npm test` | Unit tests (Vitest); no services needed |
 | `npm run test:db` | Integration tests against a separate `megaflair_test` database (created and migrated automatically), plus Redis (database 15) and the S3 test server. Needs `services:up`. |
-| `npm run e2e` | End-to-end tests (Playwright). First run: `npx playwright install chromium`. Builds and starts a production server itself, or reuses whatever is on port 3000. Needs `services:up` and `db:migrate`. |
+| `npm run e2e` | End-to-end tests (Playwright). First run: `npx playwright install chromium`. Builds and starts a production server on port 3000 for most tests, and a development server on port 3100 for the few that only go wrong under `next dev` (`*.dev.spec.ts`); each is reused if already running. Needs `services:up` and `db:migrate`. |
 | `npm run db:generate` / `db:migrate` | Create and apply Drizzle migrations (development) |
 | `npm run db:deploy` | Apply migrations using only runtime dependencies (what the production image runs) |
 | `npm run user:set-role -- <email> <role>` | Set a user's role (`user`, `moderator`, `admin`). This is how the first admin is created. |
@@ -67,9 +70,10 @@ npm run user:set-role -- you@example.com admin
 ```
 
 New accounts must confirm their email address before they can submit work, comment, like, or report (the editor and
-your own projects work without it). Verification and password-reset emails are printed to the **server console** in
-development (look for `[mail]` lines running `npm run dev`); to try the link, copy it from there. In production they
-are sent through the SMTP server named by `SMTP_URL`.
+your own projects work without it). **In development no email is sent** (there is no mail server): the yellow banner
+at the top of the page has a **Show the confirmation link** button; open the link and press **Confirm my email**. The
+same link is printed in the terminal running `npm run dev` (`[mail]` lines), which is also where password-reset links
+appear. In production, mail is sent through the SMTP server named by `SMTP_URL`.
 
 ## Deploying
 

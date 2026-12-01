@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormError, FormNotice, card, useHydrated } from "@/components/form";
 import { ApiRequestError, apiFetch } from "@/lib/client-api";
 
 export default function VerifyEmailForm({ token }: { token: string }) {
+  const router = useRouter();
   const ready = useHydrated();
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState<string>();
@@ -16,6 +18,7 @@ export default function VerifyEmailForm({ token }: { token: string }) {
     try {
       await apiFetch("/auth/email-verification/confirm", { method: "POST", body: { token } });
       setState("done");
+      router.refresh(); // so the "confirm your email" banner in the header goes away at once
     } catch (e) {
       setError(e instanceof ApiRequestError ? (e.fields?.token ?? e.message) : "Something went wrong.");
       setState("idle");

@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { emailVerificationTokens, users } from "@/db/schema";
 import { HttpError } from "@/lib/authz";
-import { getMailer } from "./mailer";
+import { getMailer, isDevConsoleMailer } from "./mailer";
 import { hashToken, newToken } from "./tokens";
 
 // Email verification. A link is sent to the address on the account; opening it and confirming
@@ -12,19 +12,26 @@ import { hashToken, newToken } from "./tokens";
 export const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const appUrl = () => process.env.APP_URL ?? "http://localhost:3000";
 
+export interface SendResult {
+  /** False when the address is already verified (nothing was sent). */
+  sent: boolean;
+  /** Development only (no SMTP configured): the link itself, because there is no inbox to open. */
+  devLink?: string;
+}
+
 /**
  * Send (or re-send) the verification email to the account's current address. Earlier unused links
- * stop working. Returns false when the address is already verified (nothing sent). Throws a 503 if
- * the mail could not be handed to the mail server, so the user is told rather than left waiting.
+ * stop working. Throws a 503 if the mail could not be handed to the mail server, so the user is
+ * told rather than left waiting.
  */
-export async function sendVerificationEmail(userId: string): Promise<boolean> {
+export async function sendVerificationEmail(userId: string): Promise<SendResult> {
   const [user] = await db
     .select({ email: users.email, verifiedAt: users.emailVerifiedAt })
     .from(users)
     .where(and(eq(users.id, userId), isNull(users.deletedAt)))
     .limit(1);
   if (!user) throw new HttpError(404, "not_found");
-  if (user.verifiedAt) return false;
+  if (user.verifiedAt) return { sent: false };
 
   const token = newToken();
   await db.transaction(async (tx) => {
@@ -39,17 +46,18 @@ export async function sendVerificationEmail(userId: string): Promise<boolean> {
     });
   });
 
+  const link = `${appUrl()}/verify-email?token=${token}`;
   try {
     await getMailer().send({
       to: user.email,
       subject: "Confirm your email for MegaFlair",
-      text: `Confirm your email address to submit work, comment, and report on MegaFlair (the link is valid for 24 hours):\n\n${appUrl()}/verify-email?token=${token}\n\nIf you didn't create an account, you can ignore this email.`,
+      text: `Confirm your email address to submit work, comment, and report on MegaFlair (the link is valid for 24 hours):\n\n${link}\n\nIf you didn't create an account, you can ignore this email.`,
     });
   } catch (e) {
     console.error("Failed to send verification email", e);
     throw new HttpError(503, "mail_failed", "We couldn't send the email right now. Please try again in a few minutes.");
   }
-  return true;
+  return { sent: true, ...(isDevConsoleMailer() && { devLink: link }) };
 }
 
 /**

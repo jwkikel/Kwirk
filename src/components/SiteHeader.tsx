@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { hasRole } from "@/lib/authz";
 import { getActor } from "@/modules/auth/current";
+import { isDevConsoleMailer } from "@/modules/auth/mailer";
 import SignOutButton from "./SignOutButton";
 import VerifyBanner from "./VerifyBanner";
 
@@ -12,7 +13,7 @@ export default async function SiteHeader() {
 
   return (
     <>
-    {actor.user && !actor.emailVerified && <VerifyBanner email={actor.user.email} />}
+    {actor.user && !actor.emailVerified && <VerifyBanner email={actor.user.email} devMail={isDevConsoleMailer()} />}
     <header style={nav}>
       <Link href="/">Home</Link>
       <Link href="/editor">Editor</Link>

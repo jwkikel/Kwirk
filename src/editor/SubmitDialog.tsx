@@ -33,10 +33,14 @@ export default function SubmitDialog({ projectId, defaultTitle, canvasWidth, get
   const [busy, setBusy] = useState(false);
 
   // A native <dialog> gives us a focus trap, the Escape key, and the inert backdrop for free.
+  //
+  // There is deliberately no cleanup that calls dialog.close(): removing the element from the page
+  // already takes a modal dialog out of the top layer. In development React runs effects twice, and
+  // a close() in the cleanup fired a `close` event that told the parent to unmount the dialog the
+  // instant it opened (so "Submit to gallery" appeared to do nothing).
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
   }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {

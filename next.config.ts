@@ -44,6 +44,9 @@ const allowedDevOrigins = [
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Lets a second server (the development-mode browser tests) build into its own folder, so it
+  // never fights the production build for `.next`.
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   allowedDevOrigins,
   poweredByHeader: false,
   // Native modules must stay external to the server bundle.

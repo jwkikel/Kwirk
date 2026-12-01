@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { emailVerificationTokens, users } from "@/db/schema";
 import { type Mail, setMailer } from "./mailer";
@@ -23,13 +23,15 @@ async function newUser() {
 }
 const verifiedAt = async (id: string) => (await db.select({ v: users.emailVerifiedAt }).from(users).where(eq(users.id, id)))[0]!.v;
 
+const fake = {
+  send: async (m: Mail) => {
+    if (mailFails) throw new Error("smtp down");
+    outbox.push(m);
+  },
+};
+
 beforeAll(() => {
-  setMailer({
-    send: async (m) => {
-      if (mailFails) throw new Error("smtp down");
-      outbox.push(m);
-    },
-  });
+  setMailer(fake);
 });
 beforeEach(async () => {
   mailFails = false;
@@ -44,7 +46,8 @@ afterAll(async () => {
 describe("sending the link", () => {
   it("emails the account's address a one-time link, and stores only a hash of the token", async () => {
     const u = await newUser();
-    expect(await sendVerificationEmail(u.id)).toBe(true);
+    const result = await sendVerificationEmail(u.id);
+    expect(result).toEqual({ sent: true }); // no devLink: this is not a development console mailer
 
     expect(outbox).toHaveLength(1);
     expect(outbox[0]!.to).toBe(u.email);
@@ -59,8 +62,43 @@ describe("sending the link", () => {
   it("sends nothing to someone who is already verified", async () => {
     const u = await newUser();
     await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, u.id));
-    expect(await sendVerificationEmail(u.id)).toBe(false);
+    expect(await sendVerificationEmail(u.id)).toEqual({ sent: false });
     expect(outbox).toHaveLength(0);
+  });
+
+  describe("the development shortcut (link returned because no inbox exists)", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      setMailer(fake);
+    });
+
+    it("returns the link only on a development server with no mail configured", async () => {
+      const u = await newUser();
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      vi.stubEnv("NODE_ENV", "development");
+      vi.stubEnv("SMTP_URL", "");
+      setMailer(undefined); // the default console mailer
+      const result = await sendVerificationEmail(u.id);
+      expect(result.sent).toBe(true);
+      expect(result.devLink).toMatch(/\/verify-email\?token=[A-Za-z0-9_-]{43}$/);
+      // It is the same link that was "emailed" (printed), and it works.
+      const printed = /token=([A-Za-z0-9_-]+)/.exec(log.mock.calls.map((c) => String(c[0])).join("\n"))![1]!;
+      expect(result.devLink!.endsWith(printed)).toBe(true);
+      log.mockRestore();
+      await confirmEmail(printed);
+      expect(await verifiedAt(u.id)).toBeInstanceOf(Date);
+    });
+
+    it("never returns it in production, or when a real or fake mailer is in use", async () => {
+      const u = await newUser();
+      vi.stubEnv("NODE_ENV", "development");
+      expect(await sendVerificationEmail(u.id)).toEqual({ sent: true }); // fake mailer installed
+      setMailer(undefined);
+      vi.stubEnv("NODE_ENV", "production");
+      // In production the console mailer refuses to send, and no link escapes either way.
+      const err = await reject(sendVerificationEmail(u.id));
+      expect(err).toMatchObject({ status: 503, code: "mail_failed" });
+    });
   });
 
   it("registration starts unverified, and a new link replaces the old one", async () => {
