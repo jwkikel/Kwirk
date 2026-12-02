@@ -749,6 +749,20 @@ test.describe("other pages", () => {
     await expect(page.getByRole("heading", { name: "Content guidelines" })).toBeVisible();
   });
 
+  test("the privacy policy is public, linked from every page's footer, and honest about OpenAI and deletion", async ({ page }) => {
+    const res = await page.goto("/privacy");
+    expect(res?.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: "Privacy policy" })).toBeVisible();
+    await expect(page.getByText("OpenAI", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("does not currently remove your published gallery work")).toBeVisible();
+
+    await page.goto("/gallery");
+    await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await page.getByRole("contentinfo").getByRole("link", { name: "Guidelines" }).click();
+    await expect(page).toHaveURL(/\/guidelines$/);
+  });
+
   test("missing and malformed addresses are a friendly 404, never an error", async ({ page }) => {
     for (const url of [
       "/gallery/00000000-0000-4000-8000-00000000dead",
