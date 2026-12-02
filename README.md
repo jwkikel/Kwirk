@@ -77,8 +77,17 @@ appear. In production, mail is sent through the SMTP server named by `SMTP_URL`.
 
 ## Deploying
 
-A `Dockerfile` builds the production image, and `.github/workflows/ci.yml` runs the type check, all three test
-suites, a dependency audit, and the image build on every push.
+**The simplest route for a pilot is one small server running everything in Docker Compose** (the app, Postgres,
+an HTTPS proxy with automatic certificates, an hourly maintenance job and a daily encrypted backup). The step-by-step
+guide is [docs/07-deploying.md](docs/07-deploying.md); the files are in `deploy/`, and `deploy\ship.ps1` builds the image
+on your PC and deploys it over SSH.
+
+A `Dockerfile` builds the production image. `.github/workflows/ci.yml` defines the type check, all three test suites,
+a dependency audit and the image build, for hosts where GitHub Actions is allowed. It does not run on this
+repository's GitHub account (Actions is disabled there), so run `npm run typecheck`, `npm test`, `npm run test:db`
+and `npm run e2e` yourself before deploying.
+
+To run the image by hand instead:
 
 ```bash
 docker build -t megaflair .

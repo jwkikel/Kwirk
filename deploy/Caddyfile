@@ -1,0 +1,17 @@
+# The HTTPS proxy. {$SITE_ADDRESS} is your domain (from .env). With a real domain, Caddy fetches and
+# renews a Let's Encrypt certificate by itself, redirects http to https, and (because it is the only
+# proxy in front of the app) sets X-Forwarded-For to the real client address, which is what the app's
+# rate limits use (TRUSTED_PROXY_HOPS stays at its default of 1).
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# A little above the app's MAX_UPLOAD_BYTES (10 MB by default); the app enforces the real limit.
+	request_body {
+		max_size 15MB
+	}
+
+	reverse_proxy app:3000 {
+		health_uri /api/v1/health
+		health_interval 30s
+	}
+}

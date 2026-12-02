@@ -1,0 +1,134 @@
+﻿# MegaFlair on a single server: the app, Postgres, an HTTPS proxy, an hourly maintenance job and
+# a daily encrypted backup, all in one Compose project. Written for a small pilot (one server).
+#
+#   cp .env.example .env        # fill it in (see docs/07-deploying.md)
+#   docker compose up -d
+#
+# The project is named megaflair-prod so its volumes can never be confused with the development
+# stack's (docker-compose.yml at the repository root). Nothing here publishes a port except the
+# proxy (80 and 443); the database and the app are reachable only from inside the project.
+
+name: megaflair-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m" # rotate, or the logs slowly fill the disk
+    max-file: "5"
+
+x-app-image: &app-image
+  image: megaflair:${IMAGE_TAG:?IMAGE_TAG is set by deploy/ship.ps1 (or set it to the image tag you loaded)}
+
+services:
+  # HTTPS in front of everything. Gets and renews its certificate by itself (Let's Encrypt) once
+  # SITE_ADDRESS is a real domain whose DNS points at this server and ports 80 and 443 are open.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS is required (your domain, e.g. megaflair.example.com)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: keep this volume, or every restart asks for new ones
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logging
+
+  app:
+    <<: *app-image
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://megaflair:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/megaflair
+      APP_URL: ${APP_URL:?APP_URL is required (https://your-domain)}
+      SMTP_URL: ${SMTP_URL:?SMTP_URL is required}
+      MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is required}
+      CRON_SECRET: ${CRON_SECRET:?CRON_SECRET is required (24+ characters)}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      IMAGE_STORAGE: local # one server, so images live on this server's disk (backed up below)
+    volumes:
+      - images:/app/.data/images
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+    # No published port: only the proxy (same project network) reaches it.
+
+  # Applies database migrations, then exits. The app starts only after it succeeds.
+  migrate:
+    <<: *app-image
+    restart: "no"
+    command: ["node", "scripts/migrate.mjs"]
+    environment:
+      DATABASE_URL: postgres://megaflair:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/megaflair
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: megaflair
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: megaflair
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U megaflair -d megaflair"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  # Runs the hourly cleanup (see docs/06-operations.md), so no scheduler is needed on the server.
+  maintenance:
+    <<: *app-image
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - "sleep 120; while true; do node scripts/run-maintenance.mjs || true; sleep 3600; done"
+    environment:
+      MAINTENANCE_URL: http://app:3000
+      CRON_SECRET: ${CRON_SECRET:?CRON_SECRET is required}
+      MAINTENANCE_HEARTBEAT_URL: ${MAINTENANCE_HEARTBEAT_URL:-}
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logging
+
+  # Daily encrypted, de-duplicated backup of the database and the image files to an off-site
+  # repository (restic). See backup/backup.sh and docs/07-deploying.md.
+  backup:
+    build: ./backup
+    image: megaflair-backup:local
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?RESTIC_REPOSITORY is required (where backups go)}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?RESTIC_PASSWORD is required (encrypts the backups; keep a copy elsewhere)}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+    volumes:
+      - images:/images:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  pgdata:
+  images:
+  caddy_data:
+  caddy_config:

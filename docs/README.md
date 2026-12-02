@@ -14,6 +14,7 @@ This folder captures the design work done so far. **No code has been written yet
 | 4 | [Tech Stack](04-tech-stack.md) | Recommended stack, key decisions, deferred items, risks |
 | 5 | [Decisions and Open Questions](05-decisions-and-open-questions.md) | Decision log, assumptions, unresolved questions, suggested next steps |
 | 6 | [Operations](06-operations.md) | Scheduling the maintenance job (cron, systemd, Kubernetes, cloud schedulers), checks and alerting; email deliverability (SPF, DKIM, DMARC, bounces, test and check tools); backups, restore drills and monitoring (logs, alerts, heartbeats) |
+| 7 | [Deploying](07-deploying.md) | Step-by-step guide to running a pilot on one small server with Docker Compose: server setup, DNS, settings, first deploy, first admin, backups, day-to-day care, trade-offs, troubleshooting |
 
 ## Product summary
 

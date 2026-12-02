@@ -1,0 +1,15 @@
+# Adds a build recipe for the app image, for building it on the machine you run Compose on (a local
+# trial of this stack, or a server with enough memory to build). The normal route is to build on your
+# own machine and ship the image (deploy/ship.ps1), which needs no build recipe on the server.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    build:
+      context: ..
+  migrate:
+    build:
+      context: ..
+  maintenance:
+    build:
+      context: ..
