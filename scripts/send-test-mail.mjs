@@ -22,8 +22,8 @@ try {
   const info = await transport.sendMail({
     from,
     to,
-    subject: "MegaFlair mail test",
-    text: "This is a test message from MegaFlair. If you can read it in your inbox (not spam), delivery works.\n",
+    subject: "Mail delivery test",
+    text: "This is a test message from your site. If you can read it in your inbox (not spam), delivery works.\n",
   });
   console.log(`Accepted by the mail server for: ${info.accepted.join(", ") || "(nobody)"}`);
   if (info.rejected.length > 0) console.log(`Rejected: ${info.rejected.join(", ")}`);

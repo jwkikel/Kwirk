@@ -202,6 +202,34 @@ account** are taken through sign-in and their draft is saved automatically on re
 - `USER_IMAGE_QUOTA_BYTES` sets the per-user storage limit (default 200 MB).
 - Orphaned uploads are not cleaned up automatically yet (see `docs/05`, open question 16).
 
+## Renaming the product
+
+The public name is defined in one place, `src/lib/brand.ts`: edit `SITE_NAME` (and `SITE_TAGLINE` if you like).
+Page titles, the home page, email subjects and text, the guidelines and privacy pages, the editor's download
+filename and the reserved display name all read from it, and a test (`src/lib/brand.test.ts`) fails if the name is
+ever typed out anywhere else in the app. The whole test suite was run with other names ("Q-Wirk", "Kwirk") to
+check that a one-line change is enough.
+
+Then change what is not code:
+
+- **Settings:** `SITE_ADDRESS` and `APP_URL` (the new domain), `MAIL_FROM` (display name and an address on the new
+  domain), `CONTACT_EMAIL`. The new sending domain needs its own SPF, DKIM and DMARC records
+  ([docs/06-operations.md](docs/06-operations.md)).
+- **Docs and README:** they use the old name in their prose; a find-and-replace is fine.
+
+**Do not rename these internal identifiers** (they are invisible to visitors, and changing them on a running site
+loses or splits data):
+
+| Identifier | Where | Why it stays |
+|---|---|---|
+| `megaflair-guest` (browser database) | `src/editor/guest-store.ts` | Guests' saved, unsubmitted drafts live under this name; a new name would orphan them. |
+| `megaflair:admin-changes`, `megaflair:maintenance` | database lock keys | Two versions running side by side during a deploy would stop sharing the lock. |
+| `megaflair` database, user and `megaflair_test` | Compose files, `vitest.int.*`, e2e | Internal names; renaming a live database is real work for no benefit. |
+| `megaflair-prod` project, `megaflair` image, `/opt/megaflair` | `deploy/` | The Compose project name prefixes the volume names. Renaming it on a server that already has data makes Compose start with **empty** volumes (the data is still there under the old names). |
+
+Before the **first** deploy nothing is stored yet, so you may rename the `deploy/` names too if you want them to
+match; after that, leave them.
+
 ## Known dev-only audit findings
 
 `npm audit` reports moderate issues in `esbuild` through `drizzle-kit`'s legacy loader. They affect only the

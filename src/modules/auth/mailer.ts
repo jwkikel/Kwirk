@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
+import { SITE_NAME } from "@/lib/brand";
 
 export interface Mail {
   to: string;
@@ -52,7 +53,7 @@ let current: Mailer | undefined;
 /** SMTP when SMTP_URL is set, otherwise the console (development) mailer. */
 export function getMailer(): Mailer {
   current ??= process.env.SMTP_URL
-    ? new SmtpMailer(process.env.SMTP_URL, process.env.MAIL_FROM ?? "MegaFlair <no-reply@localhost>")
+    ? new SmtpMailer(process.env.SMTP_URL, process.env.MAIL_FROM ?? `${SITE_NAME} <no-reply@localhost>`)
     : new ConsoleMailer();
   return current;
 }

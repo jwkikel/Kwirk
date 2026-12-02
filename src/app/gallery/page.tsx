@@ -5,7 +5,7 @@ import { HttpError } from "@/lib/authz";
 import { listGallery } from "@/modules/gallery/public";
 import { normalizeTag } from "@/modules/gallery/validation";
 
-export const metadata = { title: "Gallery · MegaFlair" };
+export const metadata = { title: "Gallery" };
 
 const href = (params: Record<string, string | undefined>) => {
   const qs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1]));

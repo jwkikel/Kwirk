@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import sharp from "sharp";
+import { SITE_NAME, titleFor } from "../src/lib/brand";
 import {
   IMG_W,
   approve,
@@ -137,7 +138,7 @@ test.describe("submitting from the editor", () => {
 
     await card.getByRole("link", { name: /Golden hour/ }).first().click();
     await expect(gp).toHaveURL(new RegExp(`/gallery/${id}$`));
-    await expect(gp).toHaveTitle("Golden hour · MegaFlair");
+    await expect(gp).toHaveTitle(titleFor("Golden hour"));
     await expect(gp.getByRole("heading", { name: "Golden hour" })).toBeVisible();
     await expect(gp.getByText("A warm sky")).toBeVisible();
     await expect(gp.getByTestId("item-tags").getByRole("link")).toHaveText(
@@ -747,6 +748,14 @@ test.describe("other pages", () => {
     const res = await page.goto("/guidelines");
     expect(res?.status()).toBe(200);
     await expect(page.getByRole("heading", { name: "Content guidelines" })).toBeVisible();
+    await expect(page).toHaveTitle(titleFor("Content guidelines")); // the layout template adds the site name
+    await expect(page.getByText(SITE_NAME).first()).toBeVisible(); // and the policy text uses it too
+  });
+
+  test("the home page and the browser tab carry the site name", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveTitle(SITE_NAME);
+    await expect(page.getByRole("heading", { level: 1, name: SITE_NAME })).toBeVisible();
   });
 
   test("the privacy policy is public, linked from every page's footer, and honest about OpenAI and deletion", async ({ page }) => {

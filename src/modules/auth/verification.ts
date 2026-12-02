@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { emailVerificationTokens, users } from "@/db/schema";
 import { HttpError } from "@/lib/authz";
+import { SITE_NAME } from "@/lib/brand";
 import { logError } from "@/lib/log";
 import { getMailer, isDevConsoleMailer } from "./mailer";
 import { hashToken, newToken } from "./tokens";
@@ -51,8 +52,8 @@ export async function sendVerificationEmail(userId: string): Promise<SendResult>
   try {
     await getMailer().send({
       to: user.email,
-      subject: "Confirm your email for MegaFlair",
-      text: `Confirm your email address to submit work, comment, and report on MegaFlair (the link is valid for 24 hours):\n\n${link}\n\nIf you didn't create an account, you can ignore this email.`,
+      subject: `Confirm your email for ${SITE_NAME}`,
+      text: `Confirm your email address to submit work, comment, and report on ${SITE_NAME} (the link is valid for 24 hours):\n\n${link}\n\nIf you didn't create an account, you can ignore this email.`,
     });
   } catch (e) {
     logError("mail_failed", e, { kind: "email_verification" }, { omitMessage: true });

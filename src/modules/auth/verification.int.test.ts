@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { emailVerificationTokens, users } from "@/db/schema";
+import { SITE_NAME } from "@/lib/brand";
 import { type Mail, setMailer } from "./mailer";
 import { confirmPasswordReset, registerUser, requestPasswordReset, updateProfile } from "./service";
 import { VERIFY_TTL_MS, confirmEmail, sendVerificationEmail } from "./verification";
@@ -52,6 +53,9 @@ describe("sending the link", () => {
     expect(outbox).toHaveLength(1);
     expect(outbox[0]!.to).toBe(u.email);
     expect(outbox[0]!.text).toMatch(/\/verify-email\?token=[A-Za-z0-9_-]{43}/);
+    // The email names the site, taken from the one place the name is defined.
+    expect(outbox[0]!.subject).toBe(`Confirm your email for ${SITE_NAME}`);
+    expect(outbox[0]!.text).toContain(SITE_NAME);
     const rows = await db.select().from(emailVerificationTokens).where(eq(emailVerificationTokens.userId, u.id));
     expect(rows).toHaveLength(1);
     expect(rows[0]!.id).not.toContain(lastToken()); // the database never holds the usable token

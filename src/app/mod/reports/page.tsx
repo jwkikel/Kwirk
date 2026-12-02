@@ -3,7 +3,7 @@ import { requirePage } from "@/modules/auth/guards";
 import { listReports } from "@/modules/moderation/reports";
 import { REPORT_STATUSES } from "@/modules/moderation/validation";
 
-export const metadata = { title: "Reports · MegaFlair" };
+export const metadata = { title: "Reports" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const PAGE = 25;

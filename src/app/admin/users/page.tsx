@@ -3,7 +3,7 @@ import { listUsers } from "@/modules/admin/users";
 import { ROLE_VALUES } from "@/modules/admin/validation";
 import { requirePage } from "@/modules/auth/guards";
 
-export const metadata = { title: "Users · Admin · MegaFlair" };
+export const metadata = { title: "Users · Admin" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const PAGE = 25;

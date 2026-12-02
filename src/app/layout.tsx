@@ -1,10 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import HydrationHint from "@/components/HydrationHint";
 import SiteHeader from "@/components/SiteHeader";
+import { SITE_NAME, SITE_TAGLINE } from "@/lib/brand";
 import "./globals.css";
 
-export const metadata = { title: "MegaFlair", description: "Decorate images with flair and share them." };
+// Every page names only itself ("Gallery"); the template adds " · <site name>" to the tab title.
+export const metadata: Metadata = {
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+  description: SITE_TAGLINE,
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

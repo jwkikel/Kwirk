@@ -6,7 +6,7 @@ import { getUserDetail } from "@/modules/admin/users";
 import { requirePage } from "@/modules/auth/guards";
 import AdminUserActions from "./AdminUserActions";
 
-export const metadata = { title: "User · Admin · MegaFlair" };
+export const metadata = { title: "User · Admin" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 

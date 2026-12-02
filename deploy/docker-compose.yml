@@ -1,4 +1,4 @@
-﻿# MegaFlair on a single server: the app, Postgres, an HTTPS proxy, an hourly maintenance job and
+# MegaFlair on a single server: the app, Postgres, an HTTPS proxy, an hourly maintenance job and
 # a daily encrypted backup, all in one Compose project. Written for a small pilot (one server).
 #
 #   cp .env.example .env        # fill it in (see docs/07-deploying.md)

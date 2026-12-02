@@ -1,4 +1,6 @@
-export const metadata = { title: "Privacy policy · MegaFlair" };
+import { SITE_NAME } from "@/lib/brand";
+
+export const metadata = { title: "Privacy policy" };
 
 // Read at request time, so setting CONTACT_EMAIL needs a restart but not a rebuild.
 export const dynamic = "force-dynamic";
@@ -20,7 +22,7 @@ export default function PrivacyPage() {
     <article style={{ maxWidth: 680 }}>
       <h1>Privacy policy</h1>
       <p>
-        MegaFlair lets you decorate images and, if you choose, share them in a public gallery. This page explains what
+        {SITE_NAME} lets you decorate images and, if you choose, share them in a public gallery. This page explains what
         information we handle, why, who else receives it, and what you can do about it.
       </p>
 
@@ -135,7 +137,7 @@ export default function PrivacyPage() {
 
       <h2>Children</h2>
       <p>
-        MegaFlair is not intended for children under 13 (or the higher age required where you live), and we don't knowingly
+        {SITE_NAME} is not intended for children under 13 (or the higher age required where you live), and we don't knowingly
         collect their information. If you believe a child has an account, contact {reach}.
       </p>
 

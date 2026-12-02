@@ -1,7 +1,7 @@
 import Link from "next/link";
 import VerifyEmailForm from "./VerifyEmailForm";
 
-export const metadata = { title: "Confirm your email · MegaFlair" };
+export const metadata = { title: "Confirm your email" };
 
 export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams;

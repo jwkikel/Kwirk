@@ -1,5 +1,6 @@
 import Link from "next/link";
 import GalleryGrid from "@/components/GalleryGrid";
+import { SITE_NAME } from "@/lib/brand";
 import { listGallery } from "@/modules/gallery/public";
 
 export default async function HomePage() {
@@ -7,7 +8,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <h1>MegaFlair</h1>
+      <h1>{SITE_NAME}</h1>
       <p>Decorate your images with stamps and effects, then share them.</p>
       <p>
         <Link href="/editor">Start creating</Link>

@@ -20,7 +20,7 @@ async function load(id: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const item = await load((await params).id);
-  return { title: item ? `${item.title} · MegaFlair` : "Not found · MegaFlair" };
+  return { title: item ? item.title : "Not found" };
 }
 
 const COMMENTS_PER_PAGE = 50;

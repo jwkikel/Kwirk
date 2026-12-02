@@ -4,7 +4,7 @@ import { AUDIT_ACTIONS } from "@/modules/admin/validation";
 import { requirePage } from "@/modules/auth/guards";
 import { isUuid } from "@/lib/ids";
 
-export const metadata = { title: "Audit log · Admin · MegaFlair" };
+export const metadata = { title: "Audit log · Admin" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 const PAGE = 50;

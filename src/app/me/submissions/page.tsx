@@ -4,7 +4,7 @@ import { requirePage } from "@/modules/auth/guards";
 import { listMySubmissions } from "@/modules/gallery/submissions";
 import SubmissionActions from "./SubmissionActions";
 
-export const metadata = { title: "My submissions · MegaFlair" };
+export const metadata = { title: "My submissions" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 

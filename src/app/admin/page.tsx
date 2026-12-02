@@ -2,7 +2,7 @@ import Link from "next/link";
 import { adminOverview } from "@/modules/admin/users";
 import { requirePage } from "@/modules/auth/guards";
 
-export const metadata = { title: "Admin · MegaFlair" };
+export const metadata = { title: "Admin" };
 
 // Admin hub: user management, audit log, asset catalogue. Admin only.
 export default async function AdminPage() {

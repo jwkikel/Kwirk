@@ -3,7 +3,7 @@ import { listAllAssets } from "@/modules/admin/assets";
 import { requirePage } from "@/modules/auth/guards";
 import AssetRowEditor from "./AssetRowEditor";
 
-export const metadata = { title: "Assets · Admin · MegaFlair" };
+export const metadata = { title: "Assets · Admin" };
 
 export default async function AdminAssetsPage() {
   await requirePage("admin", "/admin/assets");

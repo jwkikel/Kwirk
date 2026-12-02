@@ -11,7 +11,7 @@ const fmt = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" }
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const profile = isUuid(id) ? await getAuthorProfile(id) : null;
-  return { title: profile ? `${profile.displayName} · MegaFlair` : "Not found · MegaFlair" };
+  return { title: profile ? profile.displayName : "Not found" };
 }
 
 export default async function AuthorPage({

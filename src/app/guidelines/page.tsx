@@ -1,4 +1,6 @@
-export const metadata = { title: "Content guidelines · MegaFlair" };
+import { SITE_NAME } from "@/lib/brand";
+
+export const metadata = { title: "Content guidelines" };
 
 // Read at request time, so setting CONTACT_EMAIL needs a restart but not a rebuild.
 export const dynamic = "force-dynamic";
@@ -42,14 +44,14 @@ export default function GuidelinesPage() {
       <h2>Your work and your rights</h2>
       <p>
         You keep the ownership of what you make. When you submit work to the gallery you give us permission to display
-        it on MegaFlair, to show it in thumbnails and previews, and to store the copies needed to run the service. That
+        it on {SITE_NAME}, to show it in thumbnails and previews, and to store the copies needed to run the service. That
         permission ends when your work is removed from the gallery, apart from copies that remain briefly in backups.
-        Other people can view your published work, and MegaFlair has no feature for remixing it. Anyone who can see an
+        Other people can view your published work, and {SITE_NAME} has no feature for remixing it. Anyone who can see an
         image can still save a copy, so don't publish anything you aren't comfortable having seen.
       </p>
       <p>
         You are responsible for what you submit. Only submit work that is yours, or that you have clear permission to
-        use. A stamp or effect from MegaFlair does not give you rights to the photo underneath it.
+        use. A stamp or effect from {SITE_NAME} does not give you rights to the photo underneath it.
       </p>
 
       <h2>How review works</h2>
@@ -84,7 +86,7 @@ export default function GuidelinesPage() {
 
       <h2>Copyright and takedowns</h2>
       <p>
-        If you believe work on MegaFlair infringes your copyright, tell us. Use the <strong>Report</strong> button on
+        If you believe work on {SITE_NAME} infringes your copyright, tell us. Use the <strong>Report</strong> button on
         the work and choose copyright
         {contact ? (
           <>

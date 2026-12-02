@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SITE_SLUG } from "@/lib/brand";
 
 // Rules favour length over composition: min 10 characters, generous max (the max bounds the
 // cost of hashing), and no forced symbols or digits.
@@ -10,7 +11,6 @@ const RESERVED_NAMES = new Set([
   "administrator",
   "moderator",
   "mod",
-  "megaflair",
   "support",
   "system",
   "staff",
@@ -32,6 +32,9 @@ export const displayNameSchema = z
   .max(30, "Display name must be at most 30 characters.")
   .regex(/^[A-Za-z0-9_-]+$/, "Use only letters, numbers, underscores, and hyphens.")
   .refine((n) => !RESERVED_NAMES.has(n.toLowerCase()), "That display name is reserved.")
+  // The product's own name, however it is punctuated ("Some-Name", "some_name" and "SOMENAME" all
+  // count as the same name), so nobody can pose as the site.
+  .refine((n) => n.toLowerCase().replace(/[^a-z0-9]/g, "") !== SITE_SLUG, "That display name is reserved.")
   .refine((n) => !/^deleted-/i.test(n), "That display name is reserved.");
 
 export const newPasswordSchema = z

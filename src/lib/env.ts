@@ -33,10 +33,10 @@ const productionSchema = z
     APP_URL: url(["https"]),
     SMTP_URL: url(["smtp", "smtps"]),
     MAIL_FROM: z
-      .string({ error: "must be set, e.g. MegaFlair <no-reply@your-domain.com>" })
+      .string({ error: "must be set, e.g. Your Site <no-reply@your-domain.com>" })
       .refine(
         (v) => mailFromAddress(v) !== null,
-        "must contain a real sender address on your own domain, e.g. MegaFlair <no-reply@your-domain.com> (mail from localhost or an invalid domain is rejected by receivers)",
+        "must contain a real sender address on your own domain, e.g. Your Site <no-reply@your-domain.com> (mail from localhost or an invalid domain is rejected by receivers)",
       ),
     IMAGE_STORAGE: z.enum(["local", "s3"]).default("local"),
     S3_BUCKET: z.string().optional(),

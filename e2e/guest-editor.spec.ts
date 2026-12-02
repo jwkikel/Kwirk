@@ -1,5 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import sharp from "sharp";
+import { SITE_SLUG } from "../src/lib/brand";
 
 const W = 1200;
 const H = 800;
@@ -39,7 +40,7 @@ test("upload, decorate, undo, and download at full resolution", async ({ page })
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Download PNG" }).click(),
   ]);
-  expect(download.suggestedFilename()).toBe("megaflair.png");
+  expect(download.suggestedFilename()).toBe(`${SITE_SLUG}.png`);
   const path = await download.path();
 
   // Full resolution, regardless of the on-screen scale.

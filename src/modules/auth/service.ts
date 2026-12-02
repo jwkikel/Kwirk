@@ -1,7 +1,8 @@
-﻿import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { emailVerificationTokens, passwordResetTokens, sessions, users } from "@/db/schema";
 import { HttpError } from "@/lib/authz";
+import { SITE_NAME } from "@/lib/brand";
 import { logError } from "@/lib/log";
 import { deleteFiles } from "@/modules/images/service";
 import { eraseUserContent } from "./erase";
@@ -195,7 +196,7 @@ export async function requestPasswordReset(emailRaw: string): Promise<void> {
   try {
     await getMailer().send({
       to: user.email,
-      subject: "Reset your MegaFlair password",
+      subject: `Reset your ${SITE_NAME} password`,
       text: `Use this link to choose a new password (valid for 1 hour):\n\n${appUrl()}/reset-password?token=${token}\n\nIf you didn't ask for this, you can ignore this email.`,
     });
   } catch (e) {

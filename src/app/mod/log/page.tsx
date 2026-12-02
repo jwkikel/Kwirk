@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePage } from "@/modules/auth/guards";
 import { listLog } from "@/modules/moderation/service";
 
-export const metadata = { title: "Moderation log · MegaFlair" };
+export const metadata = { title: "Moderation log" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 const PAGE = 50;

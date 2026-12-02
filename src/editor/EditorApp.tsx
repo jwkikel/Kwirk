@@ -4,6 +4,7 @@ import type Konva from "konva";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { SITE_SLUG } from "@/lib/brand";
 import { BUILTIN_EFFECTS, BUILTIN_STAMPS, STAMPS_BY_ID, visibleAssets } from "./builtin-assets";
 import { EditorCanvas } from "./EditorCanvas";
 import { downloadBlob, renderStageThumbnail, renderStageToBlob } from "./export";
@@ -163,7 +164,7 @@ export default function EditorApp({ signedIn, projectId, autoSave }: Props) {
     if (!doc || !stageRef.current) return;
     setBusy(true);
     try {
-      downloadBlob(await renderStageToBlob(stageRef.current, doc.canvas.width), "megaflair.png");
+      downloadBlob(await renderStageToBlob(stageRef.current, doc.canvas.width), `${SITE_SLUG}.png`);
     } catch {
       useEditor.setState({ error: "Couldn't export the image." });
     } finally {

@@ -5,7 +5,7 @@ import { requirePage } from "@/modules/auth/guards";
 import { listQueue, moderationSummary } from "@/modules/moderation/service";
 import { MOD_STATUSES } from "@/modules/moderation/validation";
 
-export const metadata = { title: "Moderation · MegaFlair" };
+export const metadata = { title: "Moderation" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const PAGE = 25;

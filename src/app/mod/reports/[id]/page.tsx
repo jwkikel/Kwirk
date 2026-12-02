@@ -6,7 +6,7 @@ import { requirePage } from "@/modules/auth/guards";
 import { getReportDetail, nextOpenReport } from "@/modules/moderation/reports";
 import ReportActions from "./ReportActions";
 
-export const metadata = { title: "Report · MegaFlair" };
+export const metadata = { title: "Report" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 

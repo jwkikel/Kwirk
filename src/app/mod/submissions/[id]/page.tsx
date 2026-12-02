@@ -7,7 +7,7 @@ import { requirePage } from "@/modules/auth/guards";
 import { getReviewDetail, nextPending } from "@/modules/moderation/service";
 import ReviewActions from "./ReviewActions";
 
-export const metadata = { title: "Review · MegaFlair" };
+export const metadata = { title: "Review" };
 
 const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
