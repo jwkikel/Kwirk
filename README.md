@@ -103,9 +103,8 @@ default 1), and `CRON_SECRET` with a scheduler running the maintenance job about
 CRON_SECRET=... MAINTENANCE_URL=https://your.site npm run maintenance
 ```
 
-The repository includes a ready-made hourly GitHub Actions schedule (`.github/workflows/maintenance.yml`; add the
-secrets `MAINTENANCE_URL` and `CRON_SECRET`). [docs/06-operations.md](docs/06-operations.md) has the same for cron,
-systemd, Kubernetes and cloud schedulers, and how to check it works.
+[docs/06-operations.md](docs/06-operations.md) has recipes for cron, systemd, Kubernetes and cloud schedulers, and
+how to check a run worked.
 
 See `.env.example` for every setting, and `docs/05` (open questions 39 to 45) for what a launch still needs: a content
 scanner, scheduling, email deliverability, backups, and monitoring.

@@ -1,6 +1,6 @@
 // Calls the maintenance endpoint (orphaned uploads, expired sessions and tokens, content of deleted
 // accounts). Run it about hourly from any scheduler: cron, a systemd timer, a Kubernetes CronJob,
-// or a GitHub Actions schedule. It needs only Node 20+ (no dependencies), so it also runs inside the
+// or a cloud scheduler. It needs only Node 20+ (no dependencies), so it also runs inside the
 // production image:
 //
 //   CRON_SECRET=... MAINTENANCE_URL=https://your.site node scripts/run-maintenance.mjs

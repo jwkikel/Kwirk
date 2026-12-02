@@ -13,7 +13,7 @@ This folder captures the design work done so far. **No code has been written yet
 | 3 | [API Surface](03-api-surface.md) | REST endpoints by resource, with required role and page mapping |
 | 4 | [Tech Stack](04-tech-stack.md) | Recommended stack, key decisions, deferred items, risks |
 | 5 | [Decisions and Open Questions](05-decisions-and-open-questions.md) | Decision log, assumptions, unresolved questions, suggested next steps |
-| 6 | [Operations](06-operations.md) | Scheduling the maintenance job (GitHub Actions, cron, systemd, Kubernetes, cloud schedulers), checks and alerting |
+| 6 | [Operations](06-operations.md) | Scheduling the maintenance job (cron, systemd, Kubernetes, cloud schedulers), checks and alerting |
 
 ## Product summary
 

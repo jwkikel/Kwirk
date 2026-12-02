@@ -42,15 +42,10 @@ Every option below does the same thing: `POST /api/v1/internal/maintenance` with
 Node script that adds retries, clear error messages and a useful exit code (0 = ran, or another run was
 already in progress; 1 = failed). It reads `MAINTENANCE_URL` (or `APP_URL`) and `CRON_SECRET`.
 
-Pick whichever matches where the site runs.
-
-**GitHub Actions** (already in the repository: `.github/workflows/maintenance.yml`). Add two
-repository secrets, **`MAINTENANCE_URL`** (the site's public address) and **`CRON_SECRET`**. It runs at
-17 minutes past every hour and can be started by hand from the Actions tab (*Run workflow*) to test the
-setup. Until `MAINTENANCE_URL` is set, runs finish with a warning ("maintenance was skipped") instead of
-failing; set it as soon as the site is deployed, and check the first run shows the `Done:` line, not the
-warning. Limits: GitHub can start scheduled runs several minutes late, and pauses schedules in a
-repository with no activity for 60 days. A failed run emails the people watching the repository.
+Pick whichever matches where the site runs. (A GitHub Actions schedule would also work, but it isn't
+shipped: this project's GitHub account has Actions disabled by policy. Where Actions is allowed, a workflow
+that runs `node scripts/run-maintenance.mjs` hourly with `MAINTENANCE_URL` and `CRON_SECRET` as repository
+secrets is enough.)
 
 **cron on a Linux server**
 
@@ -143,6 +138,6 @@ so a firewall rule limiting it to the scheduler is a sensible extra.
 ### Alerting
 
 A scheduler that nobody watches only helps until it breaks. Make sure a **failed run reaches a person**:
-GitHub emails watchers of the repository; systemd shows failed units; Kubernetes keeps failed Jobs; cloud
-schedulers can alert on failures. Also decide what happens if runs simply stop (a paused GitHub
-schedule, a deleted timer): a weekly look at the logs, or a heartbeat monitor, catches that.
+systemd shows failed units; Kubernetes keeps failed Jobs; cloud schedulers can alert on failures. Also
+decide what happens if runs simply stop (a deleted timer, a paused schedule): a weekly look at the logs, or
+a heartbeat monitor, catches that.
