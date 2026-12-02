@@ -13,12 +13,31 @@ const url = (schemes: string[]) =>
     }
   }, `must be a URL starting with ${schemes.join(" or ")}`);
 
+/**
+ * The address in `Name <addr@host>` (or a bare address), lower-cased, or null when it is not a usable
+ * public sender: no domain with a dot, or one that can never receive mail (localhost, .invalid,
+ * .local, .localhost).
+ */
+export function mailFromAddress(value: string): string | null {
+  const text = value.trim();
+  const m = /<([^<>\s]+)>\s*$/.exec(text) ?? /^([^\s<>]+)$/.exec(text);
+  const address = m?.[1]?.toLowerCase();
+  if (!address || !/^[^\s@<>",]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(address)) return null;
+  if (/\.(invalid|local|localhost)$/.test(address)) return null;
+  return address;
+}
+
 const productionSchema = z
   .object({
     DATABASE_URL: url(["postgres", "postgresql"]),
     APP_URL: url(["https"]),
     SMTP_URL: url(["smtp", "smtps"]),
-    MAIL_FROM: z.string().min(3, "must be set, e.g. MegaFlair <no-reply@example.com>"),
+    MAIL_FROM: z
+      .string({ error: "must be set, e.g. MegaFlair <no-reply@your-domain.com>" })
+      .refine(
+        (v) => mailFromAddress(v) !== null,
+        "must contain a real sender address on your own domain, e.g. MegaFlair <no-reply@your-domain.com> (mail from localhost or an invalid domain is rejected by receivers)",
+      ),
     IMAGE_STORAGE: z.enum(["local", "s3"]).default("local"),
     S3_BUCKET: z.string().optional(),
     S3_ACCESS_KEY: z.string().optional(),

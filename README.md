@@ -167,7 +167,8 @@ moderation endpoint. Flagged work shows a warning to moderators and sorts to the
 rejected automatically. The image is sent to OpenAI, so disclose that in your privacy policy.
 
 Still to do before a public launch (see `docs/05`, questions 20 and 39 to 45): a contact address for the guidelines
-(`CONTACT_EMAIL`) and a legal read of them, illegal-imagery matching, scheduling the maintenance job, email deliverability setup, backups and monitoring.
+(`CONTACT_EMAIL`) and a legal read of them, illegal-imagery matching, scheduling the maintenance job, email deliverability setup (guide, `npm run mail:check` and `npm run mail:test` in
+[docs/06-operations.md](docs/06-operations.md)), backups and monitoring.
 
 ## Submissions and the gallery
 

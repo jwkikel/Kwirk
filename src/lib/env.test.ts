@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertProductionConfig, configProblems, configWarnings } from "./env";
+import { assertProductionConfig, configProblems, configWarnings, mailFromAddress } from "./env";
 
 const good = {
   DATABASE_URL: "postgres://u:p@db:5432/app",
@@ -30,6 +30,16 @@ describe("production configuration check", () => {
   it("checks the mail and database URL schemes", () => {
     expect(configProblems({ ...good, SMTP_URL: "http://smtp.example.com" }).join()).toMatch(/SMTP_URL/);
     expect(configProblems({ ...good, DATABASE_URL: "mysql://x/y" }).join()).toMatch(/DATABASE_URL/);
+  });
+
+  it("requires MAIL_FROM to be a real sender address, not a placeholder that receivers would reject", () => {
+    expect(mailFromAddress("MegaFlair <No-Reply@Flair.Example.com>")).toBe("no-reply@flair.example.com");
+    expect(mailFromAddress("no-reply@flair.example.com")).toBe("no-reply@flair.example.com");
+    for (const bad of ["", "MegaFlair", "MegaFlair <no-reply@localhost>", "no-reply@localhost", "a@b", "x@mail.invalid", "x@box.local", "two words@a.com", "<>"]) {
+      expect(mailFromAddress(bad), bad).toBeNull();
+      expect(configProblems({ ...good, MAIL_FROM: bad }).join(), bad).toMatch(/MAIL_FROM/);
+    }
+    expect(configProblems({ ...good, MAIL_FROM: "Flair <no-reply@flair.example.com>" })).toEqual([]);
   });
 
   it("requires S3 credentials only when S3 storage is chosen", () => {

@@ -17,6 +17,8 @@
     "db:deploy": "node scripts/migrate.mjs",
     "user:set-role": "node scripts/set-role.mjs",
     "maintenance": "node scripts/run-maintenance.mjs",
+    "mail:check": "node scripts/check-mail-dns.mjs",
+    "mail:test": "node scripts/send-test-mail.mjs",
     "services:up": "docker compose up -d",
     "services:down": "docker compose down"
   },
