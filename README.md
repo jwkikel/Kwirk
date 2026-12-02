@@ -163,8 +163,8 @@ Make the first admin with `npm run user:set-role -- you@example.com admin`, then
 moderation endpoint. Flagged work shows a warning to moderators and sorts to the top of the queue; it is never
 rejected automatically. The image is sent to OpenAI, so disclose that in your privacy policy.
 
-Still to do before a public launch (see `docs/05`, questions 20 and 39 to 45): reviewed guidelines text, illegal-imagery
-matching, scheduling the maintenance job, email deliverability setup, backups and monitoring.
+Still to do before a public launch (see `docs/05`, questions 20 and 39 to 45): a contact address for the guidelines
+(`CONTACT_EMAIL`) and a legal read of them, illegal-imagery matching, scheduling the maintenance job, email deliverability setup, backups and monitoring.
 
 ## Submissions and the gallery
 

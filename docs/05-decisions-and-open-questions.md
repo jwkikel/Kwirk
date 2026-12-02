@@ -112,7 +112,7 @@
 17. **Automatic autosave for projects:** saving is explicit (Save button, with an unsaved-changes warning). Autosaving to the server is possible on top of the version check, but raises the volume of writes.
 18. **Image scanning:** uploads are sanitised but not scanned for abusive content. Open question 11 applies directly now that users can store images. (Hook only; see question 40.)
 19. **Moderators are made with `npm run user:set-role`.** An admin UI for roles comes with the admin phase.
-20. **The guidelines text is a placeholder.** `/guidelines` has sensible baseline rules, but it needs real review (including copyright and takedown handling) before public launch.
+20. **The guidelines text is drafted but not legally reviewed.** `/guidelines` covers rules, ownership and display permission, review and screening, comments and reports, copyright takedowns, and enforcement. The owner accepted the wording, the takedown process and the permission clause. Still open: set `CONTACT_EMAIL` so copyright notices and appeals have an address (until then the page points to the Report button only), confirm that suspended users are told why (the page promises it), and have a lawyer read it before a public launch.
 21. **Tag autocomplete has no UI yet.** `GET /tags` works; the submit dialog takes free-text tags.
 22. **Rejected and withdrawn images are kept** (the author can still preview them) and count against the 200 MB storage quota. Decide a retention policy, for example deleting them after N days.
 23. **Gallery responses are `no-store`.** Short public caching would help at scale, at the cost of an unpublished item lingering for that long.
