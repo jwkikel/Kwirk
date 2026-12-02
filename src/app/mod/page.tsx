@@ -72,6 +72,11 @@ export default async function ModerationHubPage({
                 <p style={{ margin: 0 }}>
                   <StatusBadge status={s.status} /> <small>by {s.author.displayName}{s.isOwn ? " (you)" : ""} · {fmt.format(s.submittedAt)} UTC</small>
                 </p>
+                {s.scanFlags.length > 0 && (
+                  <p data-testid="scan-flag" style={{ margin: "4px 0 0", color: "#b45309" }}>
+                    ⚠ Flagged by screening: {s.scanFlags.join(", ")}
+                  </p>
+                )}
               </div>
             </li>
           ))}

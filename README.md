@@ -159,8 +159,12 @@ Make the first admin with `npm run user:set-role -- you@example.com admin`, then
 - **Asset catalogue** (`/admin/assets`): retire or restore built-in stamps and effects, or rename them. The editor
   hides retired ones from its palette; projects that already use them keep working.
 
-Still to do before a public launch (see `docs/05`, questions 20 and 39 to 45): reviewed guidelines text, choosing and
-installing a content scanner, scheduling the maintenance job, email deliverability setup, backups and monitoring.
+**Automatic screening** is optional: set `OPENAI_API_KEY` and each submitted image is checked with OpenAI's free
+moderation endpoint. Flagged work shows a warning to moderators and sorts to the top of the queue; it is never
+rejected automatically. The image is sent to OpenAI, so disclose that in your privacy policy.
+
+Still to do before a public launch (see `docs/05`, questions 20 and 39 to 45): reviewed guidelines text, illegal-imagery
+matching, scheduling the maintenance job, email deliverability setup, backups and monitoring.
 
 ## Submissions and the gallery
 

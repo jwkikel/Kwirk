@@ -46,7 +46,7 @@ describe("production configuration check", () => {
   });
 
   it("warns, without failing, about settings that matter at scale", () => {
-    expect(configWarnings(good).join(" ")).toMatch(/REDIS_URL[\s\S]*IMAGE_STORAGE=local[\s\S]*CRON_SECRET/);
-    expect(configWarnings({ ...good, REDIS_URL: "redis://r", IMAGE_STORAGE: "s3", CRON_SECRET: "x" })).toEqual([]);
+    expect(configWarnings(good).join(" ")).toMatch(/REDIS_URL[\s\S]*IMAGE_STORAGE=local[\s\S]*CRON_SECRET[\s\S]*OPENAI_API_KEY/);
+    expect(configWarnings({ ...good, REDIS_URL: "redis://r", IMAGE_STORAGE: "s3", CRON_SECRET: "x", OPENAI_API_KEY: "k" })).toEqual([]);
   });
 });

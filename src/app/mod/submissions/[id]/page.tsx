@@ -35,6 +35,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         <StatusBadge status={s.status} /> <small>Submitted {fmt.format(s.submittedAt)} UTC by {s.author.displayName}</small>
       </p>
 
+      {s.scanFlags.length > 0 && (
+        <p data-testid="scan-flag" role="note" style={{ color: "#b45309" }}>
+          <strong>⚠ Flagged by automatic screening:</strong> {s.scanFlags.join(", ")}. This is a hint, not a decision.
+        </p>
+      )}
+
       {/* eslint-disable-next-line @next/next/no-img-element -- access-checked image */}
       <img src={s.imageUrl} alt={s.title} style={{ maxWidth: "100%", height: "auto", background: "#222", borderRadius: 6 }} />
 

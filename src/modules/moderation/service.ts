@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { moderationActions, reports, submissionTags, submissions, tags, users } from "@/db/schema";
@@ -29,6 +29,8 @@ export interface QueueItem {
   author: { id: string; displayName: string };
   /** The viewing moderator wrote this, so they cannot approve or reject it. */
   isOwn: boolean;
+  /** Categories the automatic screening flagged (empty: nothing found or not screened). */
+  scanFlags: string[];
 }
 
 export interface ReviewDetail extends QueueItem {
@@ -70,9 +72,11 @@ const QUEUE_COLUMNS = {
   thumbnailImageId: submissions.thumbnailImageId,
   authorId: users.id,
   authorName: users.displayName,
+  scanFlags: submissions.scanFlags,
 };
 
 type QueueRow = {
+  scanFlags: string[] | null;
   id: string;
   title: string;
   status: SubmissionStatus;
@@ -96,6 +100,7 @@ const toItem = (r: QueueRow, tagNames: string[], moderatorId: string): QueueItem
   tags: tagNames,
   author: { id: r.authorId, displayName: r.authorName },
   isOwn: r.authorId === moderatorId,
+  scanFlags: r.scanFlags ?? [],
 });
 
 /** Counts for the hub. */
@@ -125,8 +130,12 @@ export async function listQueue(
     .from(submissions)
     .innerJoin(users, eq(users.id, submissions.authorId))
     .where(where)
-    // Oldest first for the work queue; newest first when browsing finished work.
-    .orderBy(...(status === "pending" ? [asc(submissions.submittedAt), asc(submissions.id)] : [desc(submissions.submittedAt), desc(submissions.id)]))
+    // Pending work: screened-and-flagged first, then oldest first. Finished work: newest first.
+    .orderBy(
+      ...(status === "pending"
+        ? [desc(sql`coalesce(cardinality(${submissions.scanFlags}), 0) > 0`), asc(submissions.submittedAt), asc(submissions.id)]
+        : [desc(submissions.submittedAt), desc(submissions.id)]),
+    )
     .limit(limit)
     .offset(Math.max(0, options.offset ?? 0));
 

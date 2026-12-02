@@ -51,6 +51,7 @@ export function configWarnings(env: Record<string, string | undefined>): string[
   if (!env.REDIS_URL) warnings.push("REDIS_URL is not set: rate limits are per server process, so they weaken with more than one instance.");
   if ((env.IMAGE_STORAGE ?? "local") === "local") warnings.push("IMAGE_STORAGE=local: images live on this server's disk, so run a single instance or switch to s3.");
   if (!env.CRON_SECRET) warnings.push("CRON_SECRET is not set: the maintenance endpoint is disabled, so orphaned uploads and expired tokens are never cleaned up.");
+  if (!env.OPENAI_API_KEY) warnings.push("OPENAI_API_KEY is not set: submissions are not screened automatically, so moderators see no content flags.");
   return warnings;
 }
 

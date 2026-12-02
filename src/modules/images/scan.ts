@@ -18,6 +18,29 @@ class NoopScanner implements ImageScanner {
   }
 }
 
+// An advisory scanner never blocks anything. It returns category names (e.g. "sexual", "violence")
+// that a moderator should look at; an empty list means nothing was found. It runs when a
+// submission is created. If it fails or is not configured the submission goes ahead unflagged
+// (fails open), because a human reviews every submission anyway.
+export interface AdvisoryScanner {
+  flags(data: Buffer): Promise<string[]>;
+}
+
+let advisory: AdvisoryScanner | null | undefined; // undefined: not decided yet; null: none
+
+export function setAdvisoryScanner(scanner: AdvisoryScanner | null | undefined): void {
+  advisory = scanner;
+}
+
+/** The installed advisory scanner, or one built from OPENAI_API_KEY, or null. */
+export async function getAdvisoryScanner(): Promise<AdvisoryScanner | null> {
+  if (advisory !== undefined) return advisory;
+  const key = process.env.OPENAI_API_KEY?.trim();
+  if (!key) return null; // not cached: the key may be set later in tests
+  const { createOpenAiScanner } = await import("./openai-moderation");
+  return createOpenAiScanner(key);
+}
+
 let current: ImageScanner = new NoopScanner();
 
 export const getScanner = (): ImageScanner => current;

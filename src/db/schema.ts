@@ -230,6 +230,9 @@ export const submissions = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     likeCount: integer("like_count").notNull().default(0),
     commentCount: integer("comment_count").notNull().default(0),
+    // Advisory screening result: NULL = not screened, empty = nothing found, otherwise the
+    // categories (e.g. "sexual") a moderator should look at. Never blocks a submission.
+    scanFlags: text("scan_flags").array(),
   },
   (t) => ({
     // Self-review block (rule 1).

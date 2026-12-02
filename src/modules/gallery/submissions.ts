@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { projects, submissionTags, submissions, tags } from "@/db/schema";
 import { MAX_UPLOAD_BYTES } from "@/editor/limits";
 import { HttpError } from "@/lib/authz";
+import { getAdvisoryScanner } from "@/modules/images/scan";
 import { deleteFiles, imageUrl, releaseImages, saveImage } from "@/modules/images/service";
 import { type SubmissionStatus, assertTransition } from "@/lib/submission-state";
 
@@ -153,12 +154,22 @@ export async function createSubmission(
     throw e;
   }
 
+  // Advisory screening: flags the submission for moderators, never blocks it, never fails the request.
+  let scanFlags: string[] | null = null;
+  try {
+    const scanner = await getAdvisoryScanner();
+    if (scanner) scanFlags = await scanner.flags(snapshot);
+  } catch (e) {
+    console.warn("[scan] advisory screening failed; submission left unflagged:", e instanceof Error ? e.message : e);
+  }
+
   try {
     const id = await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(submissions)
         .values({
           projectId,
+          scanFlags,
           authorId: userId,
           snapshotImageId: full.id,
           thumbnailImageId: thumb.id,
