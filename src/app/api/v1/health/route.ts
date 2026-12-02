@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { logError } from "@/lib/log";
 
 // Must run on every request: a statically generated copy would report "ok" forever.
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export async function GET() {
     ]);
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
-    console.error("Health check failed", e);
+    logError("health_check_failed", e);
     return Response.json({ ok: false }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

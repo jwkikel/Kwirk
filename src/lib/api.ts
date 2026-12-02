@@ -1,6 +1,7 @@
 import { type Role, HttpError, requireRole } from "@/lib/authz";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { ApiError } from "@/lib/errors";
+import { logError, pathOnly } from "@/lib/log";
 import { type SessionActor, getActor } from "@/modules/auth/current";
 
 // Request parsing lives in request.ts (testable without a database); re-exported for routes.
@@ -54,12 +55,12 @@ export function withApi<P = Record<string, string>>(
       if (result instanceof Response) return result;
       return Response.json(result ?? { ok: true }, { headers: { "Cache-Control": "no-store" } });
     } catch (e) {
-      return errorResponse(e);
+      return errorResponse(e, req);
     }
   };
 }
 
-function errorResponse(e: unknown): Response {
+function errorResponse(e: unknown, req: Request): Response {
   if (e instanceof HttpError) {
     const api = e instanceof ApiError ? e : undefined;
     return Response.json(
@@ -67,7 +68,7 @@ function errorResponse(e: unknown): Response {
       { status: e.status, headers: { "Cache-Control": "no-store", ...api?.headers } },
     );
   }
-  console.error("Unhandled API error", e);
+  logError("api_error", e, { method: req.method, path: pathOnly(new URL(req.url).pathname) });
   return Response.json(
     { error: { code: "internal_error", message: "Something went wrong." } },
     { status: 500, headers: { "Cache-Control": "no-store" } },

@@ -168,7 +168,8 @@ rejected automatically. The image is sent to OpenAI, so disclose that in your pr
 
 Still to do before a public launch (see `docs/05`, questions 20 and 39 to 45): a contact address for the guidelines
 (`CONTACT_EMAIL`) and a legal read of them, illegal-imagery matching, scheduling the maintenance job, email deliverability setup (guide, `npm run mail:check` and `npm run mail:test` in
-[docs/06-operations.md](docs/06-operations.md)), backups and monitoring.
+[docs/06-operations.md](docs/06-operations.md)), and setting up backups and monitoring (same guide:
+`npm run backup:verify` checks a restore; logs are JSON lines with events to alert on).
 
 ## Submissions and the gallery
 

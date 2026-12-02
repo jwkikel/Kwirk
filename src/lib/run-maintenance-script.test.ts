@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 // The scheduler script is plain Node (no build step), so it is loaded by path rather than imported.
 const path = "../../scripts/run-maintenance.mjs";
-const { callMaintenance, endpointFor } = (await import(/* @vite-ignore */ path)) as {
+const { callMaintenance, endpointFor, pingHeartbeat } = (await import(/* @vite-ignore */ path)) as {
   endpointFor: (base: string) => string;
+  pingHeartbeat: (url?: string, fetchImpl?: typeof fetch) => Promise<boolean>;
   callMaintenance: (o: {
     base?: string;
     secret?: string;
@@ -23,6 +24,25 @@ describe("endpointFor", () => {
     expect(endpointFor("https://site.test/")).toBe("https://site.test/api/v1/internal/maintenance");
     expect(endpointFor("https://site.test/app/")).toBe("https://site.test/app/api/v1/internal/maintenance");
     expect(endpointFor("https://site.test/api/v1/internal/maintenance")).toBe("https://site.test/api/v1/internal/maintenance");
+  });
+});
+
+describe("pingHeartbeat", () => {
+  it("GETs the monitor's URL and reports whether it worked", async () => {
+    const f = vi.fn((_u: string | URL | Request, _i?: RequestInit) => reply(200));
+    expect(await pingHeartbeat("https://hc.test/ping/abc", f as unknown as typeof fetch)).toBe(true);
+    expect(f.mock.calls[0]![0]).toBe("https://hc.test/ping/abc");
+    expect(f.mock.calls[0]![1]?.method).toBeUndefined(); // a plain GET
+  });
+
+  it("does nothing without a URL, and never throws when the monitor is down", async () => {
+    const f = vi.fn();
+    expect(await pingHeartbeat(undefined, f as unknown as typeof fetch)).toBe(false);
+    expect(await pingHeartbeat("", f as unknown as typeof fetch)).toBe(false);
+    expect(f).not.toHaveBeenCalled();
+    const down = vi.fn(() => Promise.reject(new Error("network down")));
+    expect(await pingHeartbeat("https://hc.test/x", down as unknown as typeof fetch)).toBe(false);
+    expect(await pingHeartbeat("https://hc.test/x", vi.fn(() => reply(500)) as unknown as typeof fetch)).toBe(false);
   });
 });
 

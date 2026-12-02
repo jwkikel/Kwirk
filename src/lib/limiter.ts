@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import Redis from "ioredis";
+import { logError } from "./log";
 import { type Limiter, RateLimiter, type RateLimitResult } from "./rate-limit";
 
 // Rate limiters shared across server instances through Redis, with the in-memory limiter as the
@@ -56,7 +57,8 @@ function warnDegraded(e: unknown): void {
   const now = Date.now();
   if (now - lastWarn < 60_000) return;
   lastWarn = now;
-  console.error("[rate-limit] Redis unavailable; using per-process limits for now.", e instanceof Error ? e.message : e);
+  // At most once a minute. While this fires, limits are per server process, so they are weaker.
+  logError("redis_unavailable", e, { effect: "per-process rate limits" });
 }
 
 class RedisLimiter implements Limiter {

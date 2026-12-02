@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, lt, notExists, or, sql } from "drizzle-orm
 import { db } from "@/db";
 import { assets, projects, storedImages, submissions } from "@/db/schema";
 import { HttpError, hasRole } from "@/lib/authz";
+import { logError } from "@/lib/log";
 import { type ProcessOptions, processImage } from "./process";
 import { getScanner } from "./scan";
 import { getStorage, newStorageKey } from "./storage";
@@ -27,7 +28,7 @@ export async function saveImage(
   try {
     verdict = await getScanner().scan(processed.data, { ownerId });
   } catch (e) {
-    console.error("Image scanner failed", e);
+    logError("image_scanner_failed", e);
     throw new HttpError(503, "scan_unavailable", "We couldn't check that image right now. Please try again shortly.");
   }
   if (!verdict.ok) {

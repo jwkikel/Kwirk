@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { logError } from "@/lib/log";
 import { runMaintenance } from "@/modules/maintenance/service";
 
 // Called by a scheduler (cron, a platform scheduler, a CI job), not by browsers: it authenticates
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
   try {
     return json(await runMaintenance(), 200);
   } catch (e) {
-    console.error("Maintenance failed", e);
+    logError("maintenance_failed", e);
     return json({ error: { code: "internal_error", message: "Maintenance failed." } }, 500);
   }
 }

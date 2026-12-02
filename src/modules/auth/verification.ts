@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { emailVerificationTokens, users } from "@/db/schema";
 import { HttpError } from "@/lib/authz";
+import { logError } from "@/lib/log";
 import { getMailer, isDevConsoleMailer } from "./mailer";
 import { hashToken, newToken } from "./tokens";
 
@@ -54,7 +55,7 @@ export async function sendVerificationEmail(userId: string): Promise<SendResult>
       text: `Confirm your email address to submit work, comment, and report on MegaFlair (the link is valid for 24 hours):\n\n${link}\n\nIf you didn't create an account, you can ignore this email.`,
     });
   } catch (e) {
-    console.error("Failed to send verification email", e);
+    logError("mail_failed", e, { kind: "email_verification" }, { omitMessage: true });
     throw new HttpError(503, "mail_failed", "We couldn't send the email right now. Please try again in a few minutes.");
   }
   return { sent: true, ...(isDevConsoleMailer() && { devLink: link }) };

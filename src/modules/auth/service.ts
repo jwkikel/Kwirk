@@ -2,6 +2,7 @@
 import { db } from "@/db";
 import { emailVerificationTokens, passwordResetTokens, sessions, users } from "@/db/schema";
 import { HttpError } from "@/lib/authz";
+import { logError } from "@/lib/log";
 import { deleteFiles } from "@/modules/images/service";
 import { eraseUserContent } from "./erase";
 import { getMailer } from "./mailer";
@@ -199,7 +200,7 @@ export async function requestPasswordReset(emailRaw: string): Promise<void> {
     });
   } catch (e) {
     // Never surface mail failures to the caller: that would reveal that the account exists.
-    console.error("Failed to send password reset email", e);
+    logError("mail_failed", e, { kind: "password_reset" }, { omitMessage: true });
   }
 }
 

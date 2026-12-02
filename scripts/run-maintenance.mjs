@@ -6,6 +6,7 @@
 //   CRON_SECRET=... MAINTENANCE_URL=https://your.site node scripts/run-maintenance.mjs
 //
 // MAINTENANCE_URL falls back to APP_URL. It may be the site's address or the full endpoint address.
+// Optional: MAINTENANCE_HEARTBEAT_URL is pinged after each successful run (see pingHeartbeat).
 // Exit code 0: the run happened, or another run held the lock (nothing to do). Exit code 1: it did
 // not work, and the scheduler should alert someone. Network errors and 5xx responses are retried.
 
@@ -70,6 +71,22 @@ export async function callMaintenance({
   return { ok: false, message: `Failed after ${attempts} attempts (${last}).` };
 }
 
+/**
+ * Tells a dead-man's-switch monitor that a run succeeded (a plain GET of `url`). Such monitors
+ * (Healthchecks.io, Better Stack, Cronitor, UptimeRobot heartbeats, Azure/AWS equivalents) alert when
+ * the ping does NOT arrive on schedule, which catches what failure emails cannot: a scheduler that
+ * stopped running at all. Never throws and never fails the run; returns whether the ping was sent.
+ */
+export async function pingHeartbeat(url, fetchImpl = fetch) {
+  if (!url) return false;
+  try {
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(10_000) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 // Only act when run as a script, not when imported by a test.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { ok, message } = await callMaintenance({
@@ -77,5 +94,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     secret: process.env.CRON_SECRET,
   });
   (ok ? console.log : console.error)(`[maintenance] ${message}`);
+  // Only after a successful run, so a missing ping means "not working", whatever the reason.
+  if (ok && process.env.MAINTENANCE_HEARTBEAT_URL) {
+    const sent = await pingHeartbeat(process.env.MAINTENANCE_HEARTBEAT_URL);
+    if (!sent) console.error("[maintenance] The run worked, but the heartbeat ping could not be sent.");
+  }
   process.exit(ok ? 0 : 1);
 }

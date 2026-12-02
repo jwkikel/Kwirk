@@ -244,3 +244,207 @@ later; it only matters once volume is high enough that the provider's suppressio
 - [ ] Test message in the inbox with SPF, DKIM and DMARC all PASS, on two different providers.
 - [ ] Provider suppression list on; bounce and complaint alerts set.
 - [ ] A calendar reminder to tighten DMARC from `none` to `quarantine`, then `reject`.
+
+## Backups
+
+### What needs a backup
+
+| Data | Backed up? | Why |
+|---|---|---|
+| **Postgres** | **Yes, essential** | Accounts, projects, submissions, comments, likes, reports, the moderation log. Losing it loses the site. |
+| **Image files** (S3 bucket, or the local `IMAGE_STORAGE_DIR`) | **Yes, essential** | The database only holds a row per image. Without the file the row is a broken picture. |
+| **Configuration and secrets** (`DATABASE_URL`, `SMTP_URL`, `S3_*`, `CRON_SECRET`, `OPENAI_API_KEY`) | Yes, in a secrets manager | They are not in the database. Without them a restored site can't start or send mail. |
+| Redis | No | Only rate-limit counters. An empty Redis is a normal state. |
+| Code and migrations | Already in git | |
+
+Decide two numbers and write them down. **How much recent work may be lost** (the recovery point objective): for
+this site, a day is a reasonable start; minutes needs point-in-time recovery. **How long a restore may take**
+(the recovery time objective): you only learn this by doing a restore drill (below).
+
+### Postgres
+
+**Managed Postgres** (Azure Database for PostgreSQL, Amazon RDS, Google Cloud SQL, and similar): turn on
+**automated backups with point-in-time recovery**, keep them 7 to 35 days, and make them geo-redundant or
+cross-region if the platform offers it. This is the easiest way to a recovery point of minutes. A backup you
+have never restored is a guess, so do the drill below at least once before launch.
+
+**Self-managed Postgres**: a nightly `pg_dump` copied off the machine, encrypted:
+
+```bash
+# Nightly, e.g. 02:30. Custom format is compressed and lets pg_restore pick what to restore.
+pg_dump --format=custom --no-owner "$DATABASE_URL" --file="megaflair-$(date +%F).dump"
+# Encrypt and ship it somewhere other than the database server (a different account or region):
+age -r "$BACKUP_PUBLIC_KEY" -o "megaflair-$(date +%F).dump.age" "megaflair-$(date +%F).dump" && rm "megaflair-$(date +%F).dump"
+aws s3 cp "megaflair-$(date +%F).dump.age" "s3://your-backup-bucket/postgres/"
+```
+
+No `pg_dump` installed? Run it from the Postgres image instead:
+`docker run --rm -e PGPASSWORD=... postgres:16 pg_dump -h HOST -U USER --format=custom --no-owner DBNAME > file.dump`.
+Keep, for example, 14 dailies and 8 weeklies, and set a **bucket lifecycle rule** that deletes older ones, so
+retention is enforced rather than remembered. For a recovery point under a day, add continuous WAL archiving
+with a tool such as pgBackRest or WAL-G.
+
+Guard the backups like the database: they hold every email address and password hash. Encrypt them, restrict
+who can read the bucket, and never put a dump in the repository or a chat.
+
+### Image files
+
+- **S3-compatible bucket:** switch on **versioning** so a deleted or overwritten image can be recovered, add a
+  lifecycle rule that expires old versions after a set number of days, and copy the bucket to a second
+  bucket or account (the provider's replication or backup service, or `rclone sync`). Keep the bucket private.
+- **Local disk:** snapshot the volume, or run a nightly `restic`/`rsync` to another machine. Local disk is
+  fine for one server, but it is the weaker option: the images live and die with that machine.
+- **Keep them in step with the database.** A database restored to 02:30 needs the files that existed at
+  02:30 *or later*. Files newer than the database are harmless: nothing points at them, so they are never
+  served (they only take space, and the maintenance job does not remove files that have no database row).
+  Files older than the database leave broken images. `npm run backup:verify -- --files` checks this.
+
+### Backups and people who deleted their account
+
+Deleting an account erases the person's data at once, but a backup taken before that still contains it. Two
+consequences to plan for:
+
+1. **Retention is a promise.** The [privacy policy](../src/app/privacy/page.tsx) says copies leave backups
+   "when those backups expire". Make that true and state the number there (for example "within 35 days"):
+   the longest backup retention, plus versioned image files, must not exceed what the policy says.
+2. **A restore brings deleted people back.** After restoring, anyone who deleted their account since that
+   backup is back with their data. Keep a record of deletions outside the database (support tickets, or
+   an exported list of deleted account ids taken just before any restore) and **delete them again after a
+   restore**, before the site is reopened.
+
+### Restore drill
+
+Do this before launch, then every quarter and after any major change. Write down how long it took: that is
+your recovery time. Use a scratch database. Never restore over production to "test".
+
+```bash
+# 1. Restore the backup into a new, empty database (with the Postgres client tools, or run them from
+#    the postgres:16 image if they aren't installed).
+createdb -h HOST -U USER megaflair_drill
+pg_restore -h HOST -U USER -d megaflair_drill --no-owner megaflair-2026-12-02.dump
+
+# 2. If the backup is older than the code you're running, bring its schema up to date.
+DATABASE_URL=postgres://USER:PASS@HOST/megaflair_drill npm run db:deploy
+
+# 3. Check it: migrations, tables, data sanity, how recent it is, and that the image files exist.
+RESTORE_DATABASE_URL=postgres://USER:PASS@HOST/megaflair_drill \
+  IMAGE_STORAGE=s3 S3_BUCKET=restored-bucket S3_ACCESS_KEY=... S3_SECRET_KEY=... \
+  npm run backup:verify -- --files --max-age-hours 36
+```
+
+`backup:verify` prints `PASS`, `WARN` or `FAIL` and exits 1 on failure. It checks that every migration is applied
+and all tables exist, that the data isn't empty or inconsistent, how old the newest record is (with
+`--max-age-hours`, a stale backup fails), and, with `--files`, that image files exist for a sample of stored
+images (the newest ones plus a random spread). It reads `RESTORE_DATABASE_URL` only, never `DATABASE_URL`, so it
+can't be pointed at production by accident. After it passes, start the app against the scratch database, sign
+in, open the gallery, check an image loads, then drop the scratch database.
+
+### If you really have to restore
+
+1. Stop the app (or put a maintenance page in front), so nothing writes during the restore.
+2. Restore the database into a **new** database or server and the image files into the bucket or volume the app
+   will use (steps 1 to 3 of the drill, using the real names).
+3. Run `npm run backup:verify -- --files`; fix anything that fails.
+4. Re-delete accounts that were deleted after the backup (see above).
+5. Point the app at the restored database, start it, and check `/api/v1/health` and a normal sign-in.
+6. Run the maintenance job once, and tell users if recent work was lost.
+
+## Monitoring
+
+Three questions, in order of urgency: **is the site up, is it healthy, and is the housekeeping running?**
+
+### 1. Is it up: an outside probe
+
+Use an uptime monitor that is **not on the same infrastructure** as the site (a hosted service such as
+UptimeRobot, Better Stack or Pingdom, or your cloud's own synthetic checks from another region). Probe every
+minute and alert after 2 to 3 failures:
+
+- `GET /api/v1/health`: answers `200 {"ok":true}` only when the database responds (within 3 seconds), else `503`.
+  It deliberately ignores Redis, S3 and mail, so a problem there doesn't take the whole site out of rotation.
+  Use it as the **load balancer and orchestrator readiness check** too (the Docker image already has one).
+- `GET /gallery`: renders a real page from the database, so it catches what the health check can't.
+- Also watch the **TLS certificate expiry** and the **domain expiry**; both fail silently and completely.
+
+### 2. Is it healthy: logs with alerts
+
+The server writes **one JSON object per line**, which every log platform can filter:
+
+```json
+{"time":"2026-12-02T19:08:35.982Z","level":"error","event":"request_error","method":"GET","path":"/gallery/…","route":"/gallery/[id]","error":{"name":"Error","message":"…","code":"ECONNREFUSED"}}
+```
+
+Send the container's stdout and stderr to a log platform (CloudWatch, Azure Monitor, Loki, Datadog, or whatever
+you use), keep them for a limited time (30 days is typical), and make alert rules from these events:
+
+| `event` | Means | Alert |
+|---|---|---|
+| `request_error` | A page or route threw an error nobody handled. | Page when the rate rises (for example more than 5 in 5 minutes). |
+| `api_error` | An API route failed unexpectedly (a 500). | Same as `request_error`. |
+| `health_check_failed` | The database didn't answer the health check. | Page. |
+| `maintenance_failed` | The hourly cleanup threw an error. | Same day. |
+| `mail_failed` | The mail server refused or couldn't be reached (the log carries only the error and SMTP codes, never the address). New accounts can't verify while this happens. | Same day; page if repeated. |
+| `image_scanner_failed` | The content scanner errored, so uploads are refused. | Same day. |
+| `redis_unavailable` | Rate limits fell back to per server (at most once a minute). | Same day. |
+
+Two things to know about these logs. Query strings, headers and bodies are never recorded, and database
+error messages are cut to their first line, because the rest can include email addresses and hashes. But
+**Next.js also prints its own raw error text to the log**, and that text can include the full message. Treat
+log access as sensitive: restrict who can read them, and don't send them to third parties without checking.
+
+### 3. Is the housekeeping running: a heartbeat
+
+A failed maintenance run is easy to notice. A scheduler that **stopped running** is not. Create a heartbeat
+check in a monitor such as Healthchecks.io, Better Stack or Cronitor, with an expected period of 1 hour and a
+grace of 30 minutes, and give its ping URL to the job:
+
+```bash
+MAINTENANCE_HEARTBEAT_URL='https://hc-ping.example/your-uuid' CRON_SECRET=... MAINTENANCE_URL=https://your.site npm run maintenance
+```
+
+The script pings that URL **only after a successful run**, so a missing ping means "not working", whatever the
+reason, and the monitor alerts you. (The same idea works for the backup job: ping after a successful upload.)
+
+### 4. Infrastructure and the business
+
+| Watch | Alert when | Why |
+|---|---|---|
+| Postgres: disk, connections, CPU, replication or backup status | Disk above 80%, backup failed | A full disk stops the database accepting writes, and with it the whole site. |
+| Backups themselves | Last successful backup older than 26 hours; **drill not done in 90 days** | An unmonitored backup job fails silently. |
+| Containers | Restarts, memory near the limit | Image processing (`sharp`) uses memory in bursts; set a memory limit and watch it. |
+| Local image disk (if not S3) | Above 80% | Uploads fail when it fills. |
+| Mail provider | Bounce above a few percent, any complaint spike | See *Email deliverability*. A paused account stops sign-ups. |
+| Moderation queue | Oldest pending submission older than 3 days | People are waiting. SQL below. |
+| Open reports | Older than a day | Reports about harmful content should be seen quickly. |
+| Dependency vulnerabilities | New advisories | GitHub Actions is off for this repository, so run `npm audit --omit=dev` yourself every week or in the CI you do have. |
+
+```sql
+-- Hours the oldest pending submission has been waiting
+select coalesce(extract(epoch from now() - min(submitted_at)) / 3600, 0)::int as hours
+from submissions where status = 'pending';
+
+-- Open reports, and how long the oldest has been open
+select count(*) as open, coalesce(extract(epoch from now() - min(created_at)) / 3600, 0)::int as oldest_hours
+from reports where status = 'open';
+```
+
+### 5. Who gets told
+
+An alert nobody sees is the same as no alert. Decide who receives each kind, and at what hour:
+
+- **Wake someone:** the site is down; the database is down; error rate spiking; backups failing.
+- **Same working day:** mail failures, scanner failures, Redis down, maintenance failing, heartbeat missed,
+  disk above 80%.
+- **Weekly review:** moderation queue age, bounce and complaint rates, dependency advisories, the audit log.
+
+### Launch checklist
+
+- [ ] Postgres backups on (PITR if managed; nightly encrypted off-site dump if not), retention set by a lifecycle rule.
+- [ ] Image bucket versioned and copied elsewhere (or the volume snapshotted).
+- [ ] Secrets stored in a secrets manager, not only on the server.
+- [ ] A restore drill done, `npm run backup:verify -- --files` passing, and the time it took written down.
+- [ ] Backup retention matches what the privacy policy says; a process exists to re-delete deleted accounts after a restore.
+- [ ] Outside uptime probe on `/api/v1/health` and `/gallery`; certificate and domain expiry watched.
+- [ ] Logs shipped, access restricted, retention set, alerts on `request_error`, `api_error`, `health_check_failed`.
+- [ ] Heartbeat monitor for the maintenance job (and the backup job).
+- [ ] Disk, memory and database capacity alerts.
+- [ ] Alert recipients and hours agreed, and one test alert sent end to end.
