@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import sharp from "sharp";
 import { SITE_NAME, titleFor } from "../src/lib/brand";
+import { BACKUP_RETENTION_TEXT } from "../src/lib/retention";
 import {
   IMG_W,
   approve,
@@ -764,6 +765,7 @@ test.describe("other pages", () => {
     await expect(page.getByRole("heading", { name: "Privacy policy" })).toBeVisible();
     await expect(page.getByText("OpenAI", { exact: false }).first()).toBeVisible();
     await expect(page.getByText("permanently deletes your projects")).toBeVisible();
+    await expect(page.getByText(`within ${BACKUP_RETENTION_TEXT}`)).toBeVisible(); // the backup retention is stated
 
     await page.goto("/gallery");
     await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();

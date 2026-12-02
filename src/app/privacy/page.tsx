@@ -1,4 +1,5 @@
 import { SITE_NAME } from "@/lib/brand";
+import { BACKUP_RETENTION_TEXT } from "@/lib/retention";
 
 export const metadata = { title: "Privacy policy" };
 
@@ -101,7 +102,7 @@ export default function PrivacyPage() {
         <li>Your projects and images stay until you delete them or your account is deleted (see below).</li>
         <li>
           When you delete your account, your work and comments are deleted at once. Copies in our backups are removed
-          when those backups expire.
+          as those backups expire, within {BACKUP_RETENTION_TEXT}.
         </li>
         <li>
           Moderation decisions and the audit log are kept so that we can show what was decided and why. They are not

@@ -1,4 +1,5 @@
 import { SITE_NAME } from "@/lib/brand";
+import { BACKUP_RETENTION_TEXT } from "@/lib/retention";
 
 export const metadata = { title: "Content guidelines" };
 
@@ -45,7 +46,7 @@ export default function GuidelinesPage() {
       <p>
         You keep the ownership of what you make. When you submit work to the gallery you give us permission to display
         it on {SITE_NAME}, to show it in thumbnails and previews, and to store the copies needed to run the service. That
-        permission ends when your work is removed from the gallery, apart from copies that remain briefly in backups.
+        permission ends when your work is removed from the gallery, apart from copies in backups, which expire within {BACKUP_RETENTION_TEXT}.
         Other people can view your published work, and {SITE_NAME} has no feature for remixing it. Anyone who can see an
         image can still save a copy, so don't publish anything you aren't comfortable having seen.
       </p>

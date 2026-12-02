@@ -34,7 +34,7 @@ troubleshooting notes at the end the first time.
 | **A Linux server (VPS)** | Ubuntu 24.04 LTS, **2 GB RAM**, 1 to 2 vCPUs, **at least 25 GB disk**. Any provider (Hetzner, DigitalOcean, Linode, Vultr, AWS Lightsail...). Idle, the whole stack used about 140 MB of memory; 2 GB leaves room for image processing, which uses memory in bursts. |
 | **A domain name** | You will point its DNS at the server. A subdomain is fine (`kwirk.app`). |
 | **An email provider** | For sign-up confirmation and password resets. Free tiers of transactional providers (Postmark, Resend, Brevo, SES...) usually cover a pilot. See [06, Email deliverability](06-operations.md). |
-| **A backup bucket** | Somewhere that is **not** this server: Backblaze B2, Cloudflare R2, Amazon S3, Wasabi, or another machine over SSH. A few cents a month at this size. |
+| **A backup bucket** | An S3-compatible bucket that is **not** on this server: Cloudflare R2 (you already have a Cloudflare account), Backblaze B2, Amazon S3 or Wasabi. A few cents a month at this size. |
 | **A free heartbeat monitor** | Healthchecks.io, Better Stack or Cronitor, for alerts if the cleanup or backup jobs stop. |
 | **On your PC** | Docker Desktop, git, and the Windows OpenSSH client (`ssh`, `scp`), which Windows 11 includes. |
 | Optional | An OpenAI API key for the free automatic image screening (README, "Moderating"). |
@@ -120,18 +120,20 @@ reports) to arrive, with a free forwarding alias or a real mailbox; see
 
 ## Step 6. The backup bucket
 
-Create a bucket and an access key limited to it (Backblaze B2: "Buckets", then "Application Keys"). Then in `.env`:
+Create a bucket and an access key limited to it (Cloudflare R2: "R2 object storage", create a bucket, then
+"Manage API tokens" for an access key id and secret; Backblaze B2: "Buckets", then "Application Keys"). Then in `.env`:
 
 ```
-RESTIC_REPOSITORY=s3:https://s3.us-west-004.backblazeb2.com/your-backup-bucket   # use your provider's endpoint
+RESTIC_REPOSITORY=s3:https://<account-id>.r2.cloudflarestorage.com/your-backup-bucket   # use your provider's endpoint
 RESTIC_PASSWORD=<a long random value; also stored in your password manager>
 AWS_ACCESS_KEY_ID=<the bucket key id>
 AWS_SECRET_ACCESS_KEY=<the bucket key>
 ```
 
-The backup job creates the encrypted repository itself on its first run. It keeps 14 daily and 3 weekly copies,
-so **the oldest copy is about five weeks old**; that is the figure your privacy policy should state for how long
-copies remain in backups.
+The repository must be an `s3:` bucket: other kinds (`sftp:`, a local path) need credentials this setup does not
+pass to the backup container, and `deploy:check` rejects them. The backup job creates the encrypted repository
+itself on its first run. It keeps 14 daily and 3 weekly copies, so **the oldest copy is about five weeks old**;
+the privacy policy says "about 5 weeks", taken from the same settings (a test fails if the two ever disagree).
 
 ## Step 7. First deploy
 
@@ -141,9 +143,20 @@ On your PC, from the repository folder, with everything committed:
 deploy\ship.ps1 -Server deploy@SERVER_IP
 ```
 
-It builds the image on your PC (a few minutes; the image is about 1 GB before compression, so the first upload
+First it copies the server's `.env` to your PC for a moment and runs a **preflight check** on it (then deletes the
+copy). It stops, in seconds, if anything would break the deploy: an empty or placeholder password, a `MAIL_FROM`
+the app would refuse, a backup repository the stack can't reach, a password that would break the database URL,
+`APP_URL` and `SITE_ADDRESS` disagreeing, or (when you deploy to a bare IP) the domain's DNS not pointing at the
+server. Warnings, such as no heartbeat monitor yet, don't stop it. You can run the same check yourself, at any time,
+without a server:
+
+```powershell
+npm run deploy:check -- path\to\.env --ip SERVER_IP     # add --skip-dns to stay offline
+```
+
+Then it builds the image on your PC (a few minutes; the image is about 1 GB before compression, so the first upload
 takes a while on a home connection), copies it and the Compose files to the server, loads it, and starts the
-stack. The database migrates before the app starts. When it finishes:
+stack. The database migrates before the app starts. (`-SkipPreflight` bypasses the check; a rollback never runs it.) When it finishes:
 
 ```powershell
 curl https://kwirk.app/api/v1/health      # should print {"ok":true}

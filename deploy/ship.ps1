@@ -20,7 +20,8 @@
 param(
   [Parameter(Mandatory = $true)] [string] $Server,          # user@host
   [string] $Path = "/opt/megaflair",                         # deploy folder on the server
-  [string] $Rollback                                        # an earlier tag to go back to; skips the build
+  [string] $Rollback,                                       # an earlier tag to go back to; skips the build
+  [switch] $SkipPreflight                                   # deploy without checking the server's .env first
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +31,26 @@ function Run([string] $what, [scriptblock] $block) {
   Write-Host "==> $what"
   & $block
   if ($LASTEXITCODE -ne 0) { throw "Failed: $what (exit code $LASTEXITCODE)" }
+}
+
+# Check the server's .env BEFORE the long build, so a placeholder password, a bad MAIL_FROM or a missing
+# backup key is caught in seconds on this PC, not by a failed first start on the server. A rollback skips
+# this: going back to a known-good version must never be blocked by a settings problem.
+if (-not $Rollback -and -not $SkipPreflight) {
+  $hostPart = ($Server -split "@")[-1]
+  $tmpEnv = Join-Path ([System.IO.Path]::GetTempPath()) ("kwirk-env-" + [guid]::NewGuid().ToString("N") + ".env")
+  try {
+    Write-Host "==> Checking the server's .env (copied here briefly, then deleted)"
+    scp "${Server}:$Path/.env" $tmpEnv
+    if ($LASTEXITCODE -ne 0) { throw "Could not read $Path/.env on the server. Create it first from deploy/.env.example (docs/07-deploying.md, step 4)." }
+    $checkArgs = @((Join-Path $root "scripts/check-deploy-env.mjs"), $tmpEnv)
+    # When you deploy to a bare IP address, also confirm the domain's DNS record points at that server.
+    if ($hostPart -match "^\d{1,3}(\.\d{1,3}){3}$") { $checkArgs += @("--ip", $hostPart) }
+    node @checkArgs
+    if ($LASTEXITCODE -ne 0) { throw "The server's .env has problems (listed above). Fix them and run this again, or add -SkipPreflight to deploy anyway." }
+  } finally {
+    Remove-Item $tmpEnv -Force -ErrorAction SilentlyContinue
+  }
 }
 
 if ($Rollback) {

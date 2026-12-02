@@ -18,6 +18,7 @@
     "user:set-role": "node scripts/set-role.mjs",
     "maintenance": "node scripts/run-maintenance.mjs",
     "backup:verify": "node scripts/verify-restore.mjs",
+    "deploy:check": "node scripts/check-deploy-env.mjs",
     "mail:check": "node scripts/check-mail-dns.mjs",
     "mail:test": "node scripts/send-test-mail.mjs",
     "services:up": "docker compose up -d",
