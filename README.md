@@ -97,11 +97,15 @@ Put the app behind a reverse proxy that terminates HTTPS and appends the client 
 | `IMAGE_STORAGE=s3` + `S3_*` | Required if you run more than one server; the bucket must be **private** |
 
 **Recommended:** `REDIS_URL` (limits shared across servers), `TRUSTED_PROXY_HOPS` (how many proxies sit in front;
-default 1), and `CRON_SECRET` with a scheduler calling the maintenance endpoint about hourly:
+default 1), and `CRON_SECRET` with a scheduler running the maintenance job about hourly:
 
 ```bash
-curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://your.site/api/v1/internal/maintenance
+CRON_SECRET=... MAINTENANCE_URL=https://your.site npm run maintenance
 ```
+
+The repository includes a ready-made hourly GitHub Actions schedule (`.github/workflows/maintenance.yml`; add the
+secrets `MAINTENANCE_URL` and `CRON_SECRET`). [docs/06-operations.md](docs/06-operations.md) has the same for cron,
+systemd, Kubernetes and cloud schedulers, and how to check it works.
 
 See `.env.example` for every setting, and `docs/05` (open questions 39 to 45) for what a launch still needs: a content
 scanner, scheduling, email deliverability, backups, and monitoring.
