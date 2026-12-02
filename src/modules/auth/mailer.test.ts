@@ -57,7 +57,7 @@ const url = (auth = `${goodAuth.user}:${goodAuth.pass}`) => `smtp://${auth}@127.
 
 describe("SmtpMailer", () => {
   it("delivers the message with the right sender, recipient, subject and body", async () => {
-    const mailer = new SmtpMailer(url(), "MegaFlair <no-reply@flair.test>");
+    const mailer = new SmtpMailer(url(), "Example Site <no-reply@flair.test>");
     await mailer.send({ to: "person@example.com", subject: "Hello there", text: "Line one\nhttps://flair.test/verify-email?token=abc" });
 
     expect(received).toHaveLength(1);
@@ -65,21 +65,21 @@ describe("SmtpMailer", () => {
     expect(m.from).toBe("no-reply@flair.test");
     expect(m.to).toEqual(["person@example.com"]);
     expect(m.user).toBe("mailer"); // authenticated
-    expect(m.raw).toMatch(/^From: MegaFlair <no-reply@flair.test>/m);
+    expect(m.raw).toMatch(/^From: Example Site <no-reply@flair.test>/m);
     expect(m.raw).toMatch(/^To: person@example.com/m);
     expect(m.raw).toMatch(/^Subject: Hello there/m);
     expect(m.raw).toContain("https://flair.test/verify-email?token=abc");
   });
 
   it("can't be talked into sending to extra recipients through the subject or address", async () => {
-    const mailer = new SmtpMailer(url(), "MegaFlair <no-reply@flair.test>");
+    const mailer = new SmtpMailer(url(), "Example Site <no-reply@flair.test>");
     await mailer.send({ to: "person@example.com", subject: "Hi\r\nBcc: attacker@example.com", text: "body" });
     expect(received[0]!.to).toEqual(["person@example.com"]);
     expect(received[0]!.raw).not.toMatch(/^Bcc:/im);
   });
 
   it("carries non-ASCII text intact", async () => {
-    const mailer = new SmtpMailer(url(), "MegaFlair <no-reply@flair.test>");
+    const mailer = new SmtpMailer(url(), "Example Site <no-reply@flair.test>");
     await mailer.send({ to: "person@example.com", subject: "Café ✨", text: "Grüße — 你好" });
     expect(received).toHaveLength(1);
     expect(received[0]!.raw).toMatch(/^Subject: =\?UTF-8\?/m); // encoded properly

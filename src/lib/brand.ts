@@ -9,7 +9,7 @@
 //
 // Pure constants, so this file is safe to import from server code, client code and tests alike.
 
-export const SITE_NAME = "MegaFlair";
+export const SITE_NAME = "Kwirk";
 
 /** One short line describing the product, used as the page description. */
 export const SITE_TAGLINE = "Decorate images with flair and share them.";

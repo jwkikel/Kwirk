@@ -1,4 +1,4 @@
-# MegaFlair
+# Kwirk
 
 Upload an image, decorate it with stamps and effects, download it, or submit it to a moderated gallery.
 

@@ -1,6 +1,6 @@
-# Deploying MegaFlair on one small server
+# Deploying Kwirk on one small server
 
-A step-by-step guide for putting a pilot of MegaFlair on the internet with as few moving parts as possible:
+A step-by-step guide for putting a pilot of Kwirk on the internet with as few moving parts as possible:
 **one small Linux server running everything in Docker Compose.** It suits low traffic and a single person
 looking after it. The pieces of work behind it are in [06](06-operations.md) (email, backups, monitoring);
 this guide ties them together in the order you do them.
@@ -32,7 +32,7 @@ troubleshooting notes at the end the first time.
 | Thing | Notes |
 |---|---|
 | **A Linux server (VPS)** | Ubuntu 24.04 LTS, **2 GB RAM**, 1 to 2 vCPUs, **at least 25 GB disk**. Any provider (Hetzner, DigitalOcean, Linode, Vultr, AWS Lightsail...). Idle, the whole stack used about 140 MB of memory; 2 GB leaves room for image processing, which uses memory in bursts. |
-| **A domain name** | You will point its DNS at the server. A subdomain is fine (`flair.yourdomain.com`). |
+| **A domain name** | You will point its DNS at the server. A subdomain is fine (`kwirk.app`). |
 | **An email provider** | For sign-up confirmation and password resets. Free tiers of transactional providers (Postmark, Resend, Brevo, SES...) usually cover a pilot. See [06, Email deliverability](06-operations.md). |
 | **A backup bucket** | Somewhere that is **not** this server: Backblaze B2, Cloudflare R2, Amazon S3, Wasabi, or another machine over SSH. A few cents a month at this size. |
 | **A free heartbeat monitor** | Healthchecks.io, Better Stack or Cronitor, for alerts if the cleanup or backup jobs stop. |
@@ -52,7 +52,7 @@ dollars to about ten dollars a month, plus a domain.
 ## Step 2. Point your domain at it
 
 At your DNS provider, add an **A record** for the name you chose (for example `flair`) pointing at the server's
-IPv4 address (and an AAAA record if you use IPv6). Check it with `nslookup flair.yourdomain.com` from your PC
+IPv4 address (and an AAAA record if you use IPv6). Check it with `nslookup kwirk.app` from your PC
 before going on; Caddy can only get a certificate once the name points at the server.
 
 ## Step 3. Prepare the server (about 10 minutes, once)
@@ -111,8 +111,12 @@ read, and the server holds the only other copy.
 Create an account with a transactional email provider, add your domain to it, and publish the **SPF, DKIM and
 DMARC** records it asks for. Put the SMTP address and password in `SMTP_URL`, and a sender on your domain in
 `MAIL_FROM`. [06, "Email deliverability"](06-operations.md) has the details, a DNS checker
-(`npm run mail:check -- yourdomain.com --selector <the provider's selector>`) and a launch checklist. The app
+(`npm run mail:check -- kwirk.app --selector <the provider's selector>`) and a launch checklist. The app
 refuses to start if `MAIL_FROM` isn't a real address.
+
+That provider only **sends** mail. Also arrange for mail **to** `contact@kwirk.app` (and an address for DMARC
+reports) to arrive, with a free forwarding alias or a real mailbox; see
+[06, "A contact address that receives mail"](06-operations.md). The policies tell people to write to it.
 
 ## Step 6. The backup bucket
 
@@ -142,7 +146,7 @@ takes a while on a home connection), copies it and the Compose files to the serv
 stack. The database migrates before the app starts. When it finishes:
 
 ```powershell
-curl https://flair.yourdomain.com/api/v1/health      # should print {"ok":true}
+curl https://kwirk.app/api/v1/health      # should print {"ok":true}
 ```
 
 Caddy obtains the certificate on the first request (give it a minute). Open the site in a browser.
@@ -189,7 +193,7 @@ Run `export $(grep POSTGRES_PASSWORD .env)` first, so `$POSTGRES_PASSWORD` is se
 
 **Monitoring (all free tiers are enough):**
 
-1. **Uptime:** a monitor on `https://flair.yourdomain.com/api/v1/health` and on `/gallery`, every minute, alerting by email.
+1. **Uptime:** a monitor on `https://kwirk.app/api/v1/health` and on `/gallery`, every minute, alerting by email.
 2. **Heartbeats:** create one check for the maintenance job (expected every hour) and one for the backup (every 24 hours),
    and paste their ping URLs into `MAINTENANCE_HEARTBEAT_URL` and `BACKUP_HEARTBEAT_URL` in `.env`. Then
    `ssh deploy@SERVER_IP "cd /opt/megaflair && docker compose up -d"` to apply.
@@ -208,7 +212,8 @@ Run `export $(grep POSTGRES_PASSWORD .env)` first, so `$POSTGRES_PASSWORD` is se
 
 These are not technical, and the site is only a pilot until they are done:
 
-- [ ] Set **`CONTACT_EMAIL`** (guidelines and privacy pages show it for copyright notices and privacy requests).
+- [ ] **`CONTACT_EMAIL`** (`contact@kwirk.app` in the template) is set **and receives mail**: send it a test message
+      from an outside account. The guidelines and privacy pages show it for copyright notices and privacy requests.
 - [ ] A **legal read** of the [guidelines](../src/app/guidelines/page.tsx) and [privacy policy](../src/app/privacy/page.tsx),
       with the backup retention stated: about **five weeks** with the settings above.
 - [ ] A plan for **illegal-imagery** matching ([05](05-decisions-and-open-questions.md), question 40).

@@ -1,4 +1,4 @@
-# MegaFlair on a single server: the app, Postgres, an HTTPS proxy, an hourly maintenance job and
+# Kwirk on a single server: the app, Postgres, an HTTPS proxy, an hourly maintenance job and
 # a daily encrypted backup, all in one Compose project. Written for a small pilot (one server).
 #
 #   cp .env.example .env        # fill it in (see docs/07-deploying.md)
@@ -30,7 +30,7 @@ services:
       - "${HTTPS_PORT:-443}:443"
       - "${HTTPS_PORT:-443}:443/udp"
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS is required (your domain, e.g. megaflair.example.com)}
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS is required (your domain, e.g. kwirk.app)}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data # certificates: keep this volume, or every restart asks for new ones

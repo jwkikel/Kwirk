@@ -2,7 +2,7 @@
 // DMARC, and that the domain can receive mail. Read-only: it only looks records up.
 //
 //   node scripts/check-mail-dns.mjs                      domain taken from MAIL_FROM
-//   node scripts/check-mail-dns.mjs flair.example.com --selector s1,s2
+//   node scripts/check-mail-dns.mjs kwirk.app --selector s1,s2
 //
 // DKIM selectors are chosen by your mail provider (it shows them when you add the domain). Without
 // --selector, DKIM can only be reported as "not checked". Exit code 1 if any check FAILS; warnings

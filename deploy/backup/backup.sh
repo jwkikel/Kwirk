@@ -1,5 +1,5 @@
 #!/bin/sh
-# MegaFlair backups: the database (pg_dump) and the image files, each as a restic snapshot in an
+# Kwirk backups: the database (pg_dump) and the image files, each as a restic snapshot in an
 # encrypted off-site repository. Run through the `backup` service (see ../docker-compose.yml).
 #
 #   megaflair-backup loop                    daily, forever (what the service runs)

@@ -1,4 +1,4 @@
-# MegaFlair production image.
+# Kwirk production image.
 #
 #   docker build -t megaflair .
 #   docker run --rm --env-file .env.production megaflair node scripts/migrate.mjs   # apply migrations

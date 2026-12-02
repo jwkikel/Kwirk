@@ -160,7 +160,7 @@ Set both of these on the server:
 
 ```
 SMTP_URL=smtps://username:password@smtp.provider.example:465
-MAIL_FROM=MegaFlair <no-reply@your-domain.com>
+MAIL_FROM=Kwirk <no-reply@your-domain.com>
 ```
 
 Use an address on a domain **you control and can edit DNS for**, ideally the same domain as the site (the link
@@ -188,6 +188,33 @@ legitimate failing, move to `p=quarantine`, then `p=reject`. Don't start at `rej
 (a support tool, a newsletter service) would be silently blocked. The `rua` address receives daily XML
 reports; a free DMARC report viewer makes them readable.
 
+### A contact address that receives mail
+
+Everything above is about **sending**. The guidelines and privacy pages tell people to write to
+`CONTACT_EMAIL` (copyright notices, privacy requests, appeals), and the DMARC record asks for reports at its
+`rua` address. Both need mail to **arrive**, which a sending provider does not do. Without an `MX` record for
+your domain, mail to `contact@your-domain` bounces, and a copyright notice you never saw is a real problem.
+
+The simplest options, cheapest first:
+
+- **Forwarding aliases** (free at many registrars and DNS hosts, for example Cloudflare Email Routing, or a
+  forwarding service such as ImprovMX): `contact@your-domain` and `dmarc@your-domain` simply forward to your
+  own inbox. It adds `MX` records for the domain, and needs no extra mailbox.
+- **A real mailbox** (Fastmail, Proton, Zoho, Google Workspace and similar): worth it if you want to *reply from*
+  the address, or someone else will read it.
+
+Whichever you choose:
+
+1. Use the provider's `MX` records, and keep the sending provider's SPF `include:` as well. SPF may list both
+   (still one record, one `v=spf1`).
+2. Set `CONTACT_EMAIL` in `.env`, and use another alias for DMARC reports (for example `dmarc@your-domain`) in the
+   `rua=mailto:` part of the DMARC record.
+3. Send yourself a test message from an outside account (a personal webmail address) to each alias and check it arrives.
+4. Check the inbox regularly: the policies promise a human reads it. A forwarding alias that lands in a mailbox
+   you never open is worse than none.
+
+`npm run mail:check` reports "MX record found" once this is in place.
+
 ### 3. Check the records
 
 ```bash
@@ -203,7 +230,7 @@ from minutes to a day to appear; run it again before assuming something is wrong
 ### 4. Send a real test message
 
 ```bash
-SMTP_URL='smtps://...' MAIL_FROM='MegaFlair <no-reply@your-domain.com>' npm run mail:test -- you@your-inbox.com
+SMTP_URL='smtps://...' MAIL_FROM='Kwirk <no-reply@your-domain.com>' npm run mail:test -- you@your-inbox.com
 ```
 
 Run it from the production image if you can (`node scripts/send-test-mail.mjs ...`), since that is where

@@ -1,8 +1,8 @@
-# MegaFlair — Design Documentation
+# Kwirk — Design Documentation
 
-MegaFlair is a simple website where users upload images, decorate them with flair (stamps, image effects, etc.), and optionally share them through a moderated public gallery.
+Kwirk is a simple website where users upload images, decorate them with flair (stamps, image effects, etc.), and optionally share them through a moderated public gallery.
 
-This folder captures the design work done so far. **No code has been written yet.**
+This folder captures the design and operating documents. The application itself has since been built; the repository README describes its current state, and documents 6 and 7 cover running it.
 
 ## Documents
 

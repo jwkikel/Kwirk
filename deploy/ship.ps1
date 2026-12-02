@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds MegaFlair on this machine and deploys it to your server over SSH.
+  Builds Kwirk on this machine and deploys it to your server over SSH.
 
 .DESCRIPTION
   1. Builds the production image here (so a small server never has to compile anything).
@@ -15,7 +15,7 @@
   deploy\ship.ps1 -Server deploy@203.0.113.10
 
 .EXAMPLE
-  deploy\ship.ps1 -Server deploy@megaflair.example.com -Path /opt/megaflair -Rollback 3f2a9c1
+  deploy\ship.ps1 -Server deploy@kwirk.app -Path /opt/megaflair -Rollback 3f2a9c1
 #>
 param(
   [Parameter(Mandatory = $true)] [string] $Server,          # user@host

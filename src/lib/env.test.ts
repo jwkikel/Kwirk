@@ -5,7 +5,7 @@ const good = {
   DATABASE_URL: "postgres://u:p@db:5432/app",
   APP_URL: "https://flair.example.com",
   SMTP_URL: "smtps://user:pass@smtp.example.com:465",
-  MAIL_FROM: "MegaFlair <no-reply@flair.example.com>",
+  MAIL_FROM: "Example Site <no-reply@flair.example.com>",
 };
 
 describe("production configuration check", () => {
@@ -33,9 +33,9 @@ describe("production configuration check", () => {
   });
 
   it("requires MAIL_FROM to be a real sender address, not a placeholder that receivers would reject", () => {
-    expect(mailFromAddress("MegaFlair <No-Reply@Flair.Example.com>")).toBe("no-reply@flair.example.com");
+    expect(mailFromAddress("Example Site <No-Reply@Flair.Example.com>")).toBe("no-reply@flair.example.com");
     expect(mailFromAddress("no-reply@flair.example.com")).toBe("no-reply@flair.example.com");
-    for (const bad of ["", "MegaFlair", "MegaFlair <no-reply@localhost>", "no-reply@localhost", "a@b", "x@mail.invalid", "x@box.local", "two words@a.com", "<>"]) {
+    for (const bad of ["", "Example Site", "Example Site <no-reply@localhost>", "no-reply@localhost", "a@b", "x@mail.invalid", "x@box.local", "two words@a.com", "<>"]) {
       expect(mailFromAddress(bad), bad).toBeNull();
       expect(configProblems({ ...good, MAIL_FROM: bad }).join(), bad).toMatch(/MAIL_FROM/);
     }

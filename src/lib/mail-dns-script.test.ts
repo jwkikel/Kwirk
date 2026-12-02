@@ -75,7 +75,7 @@ describe("DKIM", () => {
 
 describe("senderDomain", () => {
   it("reads the domain from a MAIL_FROM value", () => {
-    expect(senderDomain("MegaFlair <no-reply@Flair.Example.com>")).toBe("flair.example.com");
+    expect(senderDomain("Example Site <no-reply@Flair.Example.com>")).toBe("flair.example.com");
     expect(senderDomain("no-reply@flair.example.com")).toBe("flair.example.com");
     expect(senderDomain("nonsense")).toBeNull();
     expect(senderDomain(undefined)).toBeNull();
