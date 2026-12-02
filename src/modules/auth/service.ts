@@ -1,7 +1,9 @@
-import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
+﻿import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { passwordResetTokens, sessions, users } from "@/db/schema";
+import { emailVerificationTokens, passwordResetTokens, sessions, users } from "@/db/schema";
 import { HttpError } from "@/lib/authz";
+import { deleteFiles } from "@/modules/images/service";
+import { eraseUserContent } from "./erase";
 import { getMailer } from "./mailer";
 import { lockAdminChanges, otherAdminCount } from "./role-lock";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password";
@@ -136,7 +138,7 @@ export async function changePassword(
 export async function deleteAccount(userId: string, password: string): Promise<void> {
   await requirePassword(userId, password);
 
-  await db.transaction(async (tx) => {
+  const imageKeys = await db.transaction(async (tx) => {
     // Checked under the same lock as role changes, so a concurrent demotion cannot leave no admin.
     await lockAdminChanges(tx);
     const [me] = await tx.select({ role: users.role }).from(users).where(eq(users.id, userId)).limit(1);
@@ -154,7 +156,14 @@ export async function deleteAccount(userId: string, password: string): Promise<v
       .where(eq(users.id, userId));
     await tx.delete(sessions).where(eq(sessions.userId, userId));
     await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
+    await tx.delete(emailVerificationTokens).where(eq(emailVerificationTokens.userId, userId));
+    // Their work and comments go with the account (the moderation log stays; see erase.ts).
+    return eraseUserContent(tx, userId);
   });
+  // After the commit, so a rollback never leaves a row pointing at a missing file. If this is
+  // interrupted the files are orphans, which the maintenance job does not see (their rows are
+  // gone), so failures are logged by deleteFiles for the operator.
+  await deleteFiles(imageKeys);
 }
 
 /**

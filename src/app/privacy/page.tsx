@@ -98,8 +98,13 @@ export default function PrivacyPage() {
         <li>Sign-in sessions expire automatically, and expired sessions and used or expired email links are cleared out.</li>
         <li>Your projects and images stay until you delete them or your account is deleted (see below).</li>
         <li>
+          When you delete your account, your work and comments are deleted at once. Copies in our backups are removed
+          when those backups expire.
+        </li>
+        <li>
           Moderation decisions and the audit log are kept so that we can show what was decided and why. They are not
-          deleted when an account is.
+          deleted when an account is, but after deletion they refer only to the neutral name, not to your email address.
+          They may include the title of work that was moderated and the reason given.
         </li>
       </ul>
 
@@ -111,12 +116,10 @@ export default function PrivacyPage() {
         <li>You can delete your own projects, comments and withdraw pending submissions.</li>
         <li>
           You can delete your account in <strong>Settings</strong>. This signs you out everywhere, removes your email
-          address and password, and replaces your display name with a neutral one.{" "}
-          <strong>
-            It does not currently remove your published gallery work, comments or saved projects. They stay, shown under
-            the neutral name.
-          </strong>{" "}
-          To have specific work or comments removed, delete them yourself first or contact us.
+          address and password, replaces your display name with a neutral one, and permanently deletes your projects,
+          uploaded images, gallery submissions (including published work), comments and likes. Other people's comments
+          and likes on your work go with it. What we keep is described under "How long we keep it". Reports you made
+          about other people's work are also kept, without your identity.
         </li>
         <li>
           To ask what we hold about you, to correct it, or to have something removed, contact {reach}. Depending on where

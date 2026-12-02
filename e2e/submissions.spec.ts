@@ -754,7 +754,7 @@ test.describe("other pages", () => {
     expect(res?.status()).toBe(200);
     await expect(page.getByRole("heading", { name: "Privacy policy" })).toBeVisible();
     await expect(page.getByText("OpenAI", { exact: false }).first()).toBeVisible();
-    await expect(page.getByText("does not currently remove your published gallery work")).toBeVisible();
+    await expect(page.getByText("permanently deletes your projects")).toBeVisible();
 
     await page.goto("/gallery");
     await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();

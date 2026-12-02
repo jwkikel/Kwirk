@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+﻿import { eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
@@ -71,15 +71,15 @@ describe("housekeeping", () => {
   });
 
   it("is a harmless no-op on a clean database, and repeatable", async () => {
-    expect(await runMaintenance()).toEqual({ skipped: false, orphanImages: 0, expiredSessions: 0, spentTokens: 0 });
-    expect(await runMaintenance()).toEqual({ skipped: false, orphanImages: 0, expiredSessions: 0, spentTokens: 0 });
+    expect(await runMaintenance()).toEqual({ skipped: false, erasedLeftovers: 0, orphanImages: 0, expiredSessions: 0, spentTokens: 0 });
+    expect(await runMaintenance()).toEqual({ skipped: false, erasedLeftovers: 0, orphanImages: 0, expiredSessions: 0, spentTokens: 0 });
   });
 
   it("skips (does nothing) while another run holds the lock, and works again once it's released", async () => {
     await db.insert(sessions).values({ id: "s-locked", userId: uid, expiresAt: old(1000) });
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('megaflair:maintenance'))`); // "another instance"
-      expect(await runMaintenance()).toEqual({ skipped: true, orphanImages: 0, expiredSessions: 0, spentTokens: 0 });
+      expect(await runMaintenance()).toEqual({ skipped: true, erasedLeftovers: 0, orphanImages: 0, expiredSessions: 0, spentTokens: 0 });
       expect(await db.select().from(sessions)).toHaveLength(1); // untouched
     });
     expect(await runMaintenance()).toMatchObject({ skipped: false, expiredSessions: 1 });

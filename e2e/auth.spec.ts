@@ -1,4 +1,4 @@
-import { cleanup, db, expect, insertResetToken, newUser, PASSWORD, setRole, signIn, signUp, test, track } from "./helpers";
+import { approve, cleanup, db, expect, insertResetToken, newUser, PASSWORD, setRole, signIn, signUp, submitViaApi, test, track } from "./helpers";
 
 test.afterEach(async () => {
   await cleanup();
@@ -315,6 +315,30 @@ test.describe("settings", () => {
     await context.clearCookies();
     const res = await page.request.post("/api/v1/auth/login", { data: { email: u.email, password: u.password } });
     expect(res.status()).toBe(401);
+  });
+
+  test("deleting the account also removes the person's published work from the gallery", async ({ page, browser, ip }) => {
+    const u = newUser();
+    await signUp(page, u);
+    const title = `Erase me ${Date.now()}`;
+    const id = await submitViaApi(page, title);
+    await approve(id);
+
+    const visitor = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ip } });
+    expect((await visitor.request.get(`/gallery/${id}`)).status()).toBe(200);
+
+    await page.goto("/me/settings");
+    const form = page.getByRole("form", { name: "Delete account" });
+    await expect(form).toContainText("permanently deletes your projects");
+    await form.getByLabel("Password").fill(u.password);
+    await form.getByLabel("I understand").check();
+    await form.getByRole("button", { name: "Delete my account" }).click();
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+
+    expect((await visitor.request.get(`/gallery/${id}`)).status()).toBe(404);
+    const list = await visitor.request.get("/gallery");
+    expect(await list.text()).not.toContain(title);
+    await visitor.close();
   });
 
   test("the delete form insists on the confirmation box", async ({ page }) => {

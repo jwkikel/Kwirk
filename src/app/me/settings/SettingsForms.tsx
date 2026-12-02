@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Field, FormError, FormNotice, card, useHydrated } from "@/components/form";
@@ -128,7 +129,9 @@ export default function SettingsForms({
       <form onSubmit={del.submit} method="post" style={{ ...card, borderColor: "#d33" }} noValidate aria-label="Delete account">
         <h2 style={{ marginTop: 0 }}>Delete account</h2>
         <p>
-          This signs you out everywhere and removes your sign-in. It can't be undone.
+          This signs you out everywhere and permanently deletes your projects, uploaded images, gallery submissions
+          (including published work), comments and likes, along with other people's comments and likes on your work. It
+          can't be undone. See the <Link href="/privacy">privacy policy</Link> for what we keep.
         </p>
         <Field label="Password" name="password" type="password" autoComplete="current-password" error={del.state.fields.password ?? del.state.fields.currentPassword} />
         <label style={{ display: "block", marginBottom: 12 }}>

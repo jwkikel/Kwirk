@@ -28,7 +28,7 @@ JSON REST API under `/api/v1`, cookie-based session auth. Role shorthand: `—` 
 | GET | `/me` | U | Current user and role (including `emailVerified`); builds the role-aware header |
 | PATCH | `/me` | U | Update display name and email |
 | POST | `/me/password` | U | Change password |
-| DELETE | `/me` | U | Delete account (soft) |
+| DELETE | `/me` | U | Delete account: anonymises the profile and erases the user's projects, images, submissions, comments and likes (moderation log kept) |
 
 ### Verified email
 
