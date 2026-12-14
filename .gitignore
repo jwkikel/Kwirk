@@ -12,3 +12,6 @@ test-results/
 
 # Uploaded images (local disk storage)
 .data/
+
+# Troubleshooting reports collected by deploy/diagnose.ps1
+deploy/.diagnostics/

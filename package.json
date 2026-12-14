@@ -19,6 +19,7 @@
     "maintenance": "node scripts/run-maintenance.mjs",
     "backup:verify": "node scripts/verify-restore.mjs",
     "deploy:check": "node scripts/check-deploy-env.mjs",
+    "test:deploy-scripts": "node scripts/test-deploy-scripts.mjs",
     "mail:check": "node scripts/check-mail-dns.mjs",
     "mail:test": "node scripts/send-test-mail.mjs",
     "services:up": "docker compose up -d",

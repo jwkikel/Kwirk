@@ -36,11 +36,88 @@ troubleshooting notes at the end the first time.
 | **An email provider** | For sign-up confirmation and password resets. Free tiers of transactional providers (Postmark, Resend, Brevo, SES...) usually cover a pilot. See [06, Email deliverability](06-operations.md). |
 | **A backup bucket** | An S3-compatible bucket that is **not** on this server: Cloudflare R2 (you already have a Cloudflare account), Backblaze B2, Amazon S3 or Wasabi. A few cents a month at this size. |
 | **A free heartbeat monitor** | Healthchecks.io, Better Stack or Cronitor, for alerts if the cleanup or backup jobs stop. |
-| **On your PC** | Docker Desktop, git, and the Windows OpenSSH client (`ssh`, `scp`), which Windows 11 includes. |
+| **A deploy machine** | The computer you run `ship.ps1` from: Docker Desktop, git, Node.js, and an SSH client (`ssh`, `scp`; Windows 11 includes them), on a network that allows SSH. If your usual computer sits behind a network that blocks SSH, use a second one; see "Working from two machines". |
 | Optional | An OpenAI API key for the free automatic image screening (README, "Moderating"). |
 
 Prices change, so check each provider's current pricing. A pilot like this is typically in the range of a few
 dollars to about ten dollars a month, plus a domain.
+
+## Working from two machines
+
+Some networks block SSH sessions: a company laptop behind a corporate security client is the usual case. The
+signs are that `ssh`, `scp` and `git` over SSH stall about 20 seconds after connecting and fail with "Connection
+timed out", even though the port looks open, and that other servers (GitHub included) do the same. If that is
+your situation, `ship.ps1` cannot run there, and the work divides naturally:
+
+| Machine | What it does | What it needs |
+|---|---|---|
+| **Work machine** (behind the blocking network) | Writing and testing code, `git commit` and `git push`, the Cloudflare and hosting dashboards in a browser, and reading diagnostic reports | what you already have |
+| **Deploy machine** (a network that allows SSH) | Server setup, `deploy\ship.ps1`, `deploy\diagnose.ps1`, `ssh` to the server | git, Docker Desktop, Node.js, an SSH client, the code, and an SSH key |
+
+**The loop**
+
+1. *Work machine:* make the change, run the tests, commit and push.
+2. *Deploy machine:* `git pull`, then `deploy\ship.ps1 -Server kwirk`.
+3. Something wrong? *Deploy machine:* `deploy\diagnose.ps1 -Clipboard` and paste the report into your Claude
+   session on the work machine (see "When something goes wrong").
+4. Fix it on the work machine, and go back to 1.
+
+`ship.ps1` guards the hand-off: it refuses to deploy with uncommitted changes, from a copy that is behind the
+remote, or from commits that are not pushed, so what is running on the server is always a version both machines
+can see. Settings (`.env`) live only on the server and never travel between machines or into a chat.
+
+### Setting up the deploy machine
+
+- **Windows:** `winget install Git.Git Docker.DockerDesktop OpenJS.NodeJS.LTS` (the OpenSSH client is built in).
+- **macOS or Linux:** install git, Node.js and Docker, plus PowerShell 7 (`pwsh`), because the scripts are PowerShell.
+- **An SSH key for this machine.** Create one here, so the private half never travels:
+  `ssh-keygen -t ed25519 -f $HOME/.ssh/kwirk_ed25519 -C kwirk-deploy-2`. Then authorise it on the server using the
+  hosting provider's **web console** (it works over HTTPS from any network): sign in as root and run
+  `echo "<the contents of kwirk_ed25519.pub>" >> /root/.ssh/authorized_keys`. If `server-prep.sh` has already run,
+  append the same line to `/home/deploy/.ssh/authorized_keys` as well.
+- **A shortcut,** in `~/.ssh/config` on the deploy machine:
+
+  ```
+  Host kwirk
+      HostName 198.199.85.236
+      User deploy
+      IdentityFile ~/.ssh/kwirk_ed25519
+      IdentitiesOnly yes
+      StrictHostKeyChecking accept-new
+  ```
+
+  (Use `ssh root@kwirk` for the first-time setup.) Check it with `ssh kwirk docker ps` once the server is prepared.
+
+### Getting the code onto the deploy machine
+
+The repository is private, and a company-managed GitHub account (one whose name carries a company suffix and that
+signs in through the company's single sign-on) may refuse access from other machines. In order of preference:
+
+**A. Sign in as the same account on the deploy machine.** `gh auth login` and choose the browser, or just
+`git clone https://github.com/<your account>/MegaFlair` and sign in when asked. It moves nothing anywhere: it is your own account used as
+issued. Whether it works depends on your company's settings, so try it first (five minutes). If you get a
+message about device compliance, network location or "not allowed", that is a deliberate company control:
+stop there and take one of the options below only if you are sure it is permitted.
+
+**B. Carry the code as a file.** The whole history is about 1 MB. On the work machine:
+
+```powershell
+git bundle create kwirk.bundle --all
+git bundle verify kwirk.bundle
+```
+
+Copy the file to the deploy machine (a USB stick or personal storage) and `git clone kwirk.bundle kwirk`.
+For later updates, on the work machine `git bundle create update.bundle <last sha you deployed>..main`, and on
+the deploy machine `git pull update.bundle main`. There is no remote to push to, so run the deploy with
+`deploy\ship.ps1 -Server kwirk -AllowUnpushed`.
+
+**C. A private repository on a personal account** (GitHub, GitLab, Codeberg) that you own, as a second remote.
+It gives the smoothest loop (push on one machine, pull on the other), but it copies the whole code and history
+outside the company's GitHub, and the company's network may restrict pushing to a non-company account.
+
+**A note on policy.** The code was written on a company computer and lives in a company-managed GitHub account.
+Whether you may copy it to your own accounts or machines is a question for your employer's policies (a manager or
+the IT team can answer it), and it is worth knowing before you move anything. Option A moves nothing.
 
 ## Step 1. Create the server
 
@@ -57,33 +134,32 @@ before going on; Caddy can only get a certificate once the name points at the se
 
 ## Step 3. Prepare the server (about 10 minutes, once)
 
-Log in as root (`ssh root@SERVER_IP`) and run:
+From the deploy machine, in the repository folder, copy the setup script to the server and run it as root:
 
-```bash
-# Updates, and automatic security updates from now on
-apt update && apt -y upgrade
-apt -y install unattended-upgrades ufw
-dpkg-reconfigure -f noninteractive unattended-upgrades
-
-# A normal user to deploy with
-adduser --disabled-password --gecos "" deploy
-mkdir -p /home/deploy/.ssh && cp ~/.ssh/authorized_keys /home/deploy/.ssh/ && chown -R deploy:deploy /home/deploy/.ssh
-
-# Docker (the official install script; includes the Compose plugin)
-curl -fsSL https://get.docker.com | sh
-usermod -aG docker deploy     # note: membership of this group is equivalent to root on the machine
-
-# Firewall: SSH and web only. Nothing else (the database is not reachable from outside)
-ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable
-
-# No password logins over SSH
-sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config && systemctl restart ssh
-
-# The folder the stack lives in
-mkdir -p /opt/megaflair && chown deploy:deploy /opt/megaflair
+```powershell
+scp deploy\server-prep.sh root@kwirk:/tmp/
+ssh root@kwirk "bash /tmp/server-prep.sh"
 ```
 
-Open a **second** terminal and check that `ssh deploy@SERVER_IP` works before you close the root session.
+(`kwirk` is the ssh shortcut from "Working from two machines" below; `root@SERVER_IP` works too.) It takes a few
+minutes and prints each step as it goes. It:
+
+1. installs all updates, and turns on **automatic security updates**, with an automatic reboot at 04:30 only
+   when an update needs one (the stack restarts by itself afterwards);
+2. creates the `deploy` user and gives it your SSH key;
+3. installs **Docker Engine and the Compose plugin** from Docker's official apt repository;
+4. turns on the **firewall**: SSH, HTTP and HTTPS only;
+5. turns off **password logins** over SSH (keys only);
+6. adds a 2 GB **swap file**, so a burst of image processing cannot kill the app;
+7. creates `/opt/megaflair`.
+
+It is safe to run again, and it will not lock you out: it refuses to continue unless a working key is already
+installed for root, it validates the SSH configuration before applying it, and the firewall allows SSH before it
+is switched on. If it says a reboot is needed, run `ssh root@kwirk reboot` and wait a minute.
+
+Then open a **second** terminal and check that `ssh deploy@SERVER_IP` works (and that `docker ps` runs) before
+you close the root session. The script was tested in a clean Ubuntu 24.04 container for everything except
+installing Docker, the firewall and swap, which need a real server, so read its output the first time.
 
 ## Step 4. Fill in the settings
 
@@ -265,6 +341,33 @@ on your PC (GitHub Actions is off for this repository, so nothing runs it for yo
 database instead of a scratch one), and **delete again anyone who deleted their account since that backup**
 ([06, "Backups and people who deleted their account"](06-operations.md)). Plan on an hour or two.
 
+## When something goes wrong
+
+Run this on the **deploy machine**:
+
+```powershell
+deploy\diagnose.ps1 -Clipboard          # add -Server deploy@SERVER_IP if you have no "kwirk" shortcut
+```
+
+It saves a report to `deploy/.diagnostics/` (git-ignored) and copies it to the clipboard. Paste it into your
+Claude session on the work machine, which can read it, tell you what is wrong, and change the code if that is the
+fix. The report covers:
+
+- **From outside:** whether the server's ports answer, whether SSH completes, what `kwirk.app` resolves to, and
+  whether the public health check answers over HTTPS with a valid certificate.
+- **Your settings:** the `.env` preflight check, run on a temporary copy that is deleted straight away.
+- **On the server (read-only):** disk, memory, swap, pending updates and reboot, firewall and open ports, Docker,
+  container status, the certificate Caddy is serving, counts of app error events by kind, database counts,
+  recent backup events and snapshots, the last maintenance runs, and the last 120 log lines of every service.
+
+Passwords, keys, tokens, `Authorization` headers and email addresses are removed on the server before the text
+leaves it, and `.env` values are never printed (only whether each setting is set, and its length). Read the report
+before you paste it anyway. If SSH cannot connect, the report is still produced with everything that can be
+checked without it, and it says why SSH failed.
+
+If you can only reach the server through the hosting provider's **web console**, run
+`bash /opt/megaflair/diagnose-remote.sh` there (`ship.ps1` puts it in place).
+
 ## What this setup trades away
 
 Honest limits, accepted for simplicity:
@@ -284,8 +387,12 @@ Honest limits, accepted for simplicity:
 
 | Symptom | Likely cause and fix |
 |---|---|
+| `ssh` or `scp` stalls about 20 seconds and fails with "Connection timed out" after the handshake (the host key was accepted, and other hosts such as github.com behave the same) | This network or computer blocks SSH sessions. Use the deploy machine (see "Working from two machines"). Do not keep retrying here. `deploy\diagnose.ps1` records exactly where it stops. |
+| `ssh` says "Permission denied (publickey)" | The server does not have this machine's key. Authorise it from the provider's web console (see "Setting up the deploy machine"). |
+| `ssh` says "REMOTE HOST IDENTIFICATION HAS CHANGED" | The server was rebuilt, so its identity changed. If you did that on purpose, remove the old line with `ssh-keygen -R <ip>`. If not, stop and find out why. |
 | `ship.ps1` stops with "No .env" | Do step 4 first: the file must exist on the server. |
 | `ship.ps1` says the working tree has uncommitted changes | Commit first; the deployed version is always a known commit. |
+| `ship.ps1` says this copy is behind, or has commits that are not pushed | `git pull` on the deploy machine, or push from the machine that has the new commits, so both machines agree on what is deployed. (Code carried as a bundle has no remote: add `-AllowUnpushed`.) |
 | Browser shows a certificate warning, or the site won't load over https | The domain doesn't point at the server yet, or ports 80 and 443 are blocked. Check DNS (`nslookup`), the firewall (`ufw status`) and the provider's own firewall; then `docker compose logs caddy`. |
 | `docker compose` refuses to start and names a variable | A required setting in `.env` is empty. The message says which. |
 | The app container keeps restarting, log says "Invalid production configuration" | It lists exactly what is wrong (often `MAIL_FROM` or `APP_URL`). Fix `.env`, then `docker compose up -d`. |
