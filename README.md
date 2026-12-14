@@ -61,7 +61,8 @@ says `Blocked cross-origin request to Next.js dev resource` when it is the host.
 | `npm run db:deploy` | Apply migrations using only runtime dependencies (what the production image runs) |
 | `npm run user:set-role -- <email> <role>` | Set a user's role (`user`, `moderator`, `admin`). This is how the first admin is created. |
 | `npm run deploy:check -- <path to .env>` | Check a deployment `.env` before it reaches the server (`deploy\ship.ps1` does this for you). |
-| `npm run test:deploy-scripts` | Test the server-side shell scripts (`deploy/server-prep.sh`, `deploy/diagnose-remote.sh`) in a clean Ubuntu container. Needs Docker. |
+| `npm run test:deploy-scripts` | Test the deployment helpers: the server-side shell scripts (`deploy/server-prep.sh`, `deploy/diagnose-remote.sh`) in a clean Ubuntu container, and `deploy/bundle.ps1` in throwaway repositories. Needs Docker and git. |
+| `deploy\bundle.ps1` | Pack the whole repository into one small file to carry to another machine (see [docs/07-deploying.md](docs/07-deploying.md), "Working from two machines"). |
 | `npm run backup:verify`, `npm run mail:check`, `npm run mail:test`, `npm run maintenance` | Operations helpers; see [docs/06-operations.md](docs/06-operations.md). |
 
 ## Accounts

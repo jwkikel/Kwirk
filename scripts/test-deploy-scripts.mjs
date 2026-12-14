@@ -27,5 +27,15 @@ for (const test of tests) {
   const run = spawnSync("docker", ["run", "--rm", "-v", `${deployDir}:/s:ro`, "ubuntu:24.04", "bash", `/s/tests/${test}`], { stdio: "inherit" });
   if (run.status !== 0) failed++;
 }
-console.log(failed ? `\n${failed} of ${tests.length} test file(s) FAILED.` : `\nAll ${tests.length} test files passed.`);
+// The PowerShell helpers (bundle.ps1) are tested in throwaway git repositories; they need git and PowerShell.
+const psTests = readdirSync(path.join(deployDir, "tests")).filter((f) => /^test-.*\.ps1$/.test(f)).sort();
+const shell = process.platform === "win32" ? "powershell" : "pwsh";
+for (const test of psTests) {
+  console.log(`\n##### ${test}`);
+  const run = spawnSync(shell, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(deployDir, "tests", test)], { stdio: "inherit" });
+  if (run.status !== 0) failed++;
+}
+
+const total = tests.length + psTests.length;
+console.log(failed ? `\n${failed} of ${total} test file(s) FAILED.` : `\nAll ${total} test files passed.`);
 process.exit(failed ? 1 : 0);

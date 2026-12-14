@@ -99,21 +99,65 @@ issued. Whether it works depends on your company's settings, so try it first (fi
 message about device compliance, network location or "not allowed", that is a deliberate company control:
 stop there and take one of the options below only if you are sure it is permitted.
 
-**B. Carry the code as a file.** The whole history is about 1 MB. On the work machine:
+**B. Carry the code as a file.** A git *bundle* is the whole repository (every commit) in one file, about half a
+megabyte. `deploy\bundle.ps1` makes one safely.
+
+*On the work machine* (commit your work first):
 
 ```powershell
-git bundle create kwirk.bundle --all
-git bundle verify kwirk.bundle
+deploy\bundle.ps1                       # writes ~\kwirk-transfer\kwirk.bundle
+deploy\bundle.ps1 -OutDir E:\           # or straight onto a USB stick
 ```
 
-Copy the file to the deploy machine (a USB stick or personal storage) and `git clone kwirk.bundle kwirk`.
-For later updates, on the work machine `git bundle create update.bundle <last sha you deployed>..main`, and on
-the deploy machine `git pull update.bundle main`. There is no remote to push to, so run the deploy with
-`deploy\ship.ps1 -Server kwirk -AllowUnpushed`.
+It refuses if there are uncommitted changes (they would be silently missing), and it scans every commit, deleted
+ones included, for private keys, cloud keys, tokens and committed `.env` files, refusing if it finds any. It then
+checks the bundle and writes three files: `kwirk.bundle`, `kwirk.bundle.sha256` and `RECEIVE.txt`, which holds
+these same steps for the other machine. The bundle holds committed files only, never `.env` files or SSH keys.
+
+*On the deploy machine, the first time:* copy the three files to a fixed place, check the hash, and clone:
+
+```powershell
+(Get-FileHash -Algorithm SHA256 $HOME\kwirk-transfer\kwirk.bundle).Hash       # must equal the .sha256 file
+git clone $HOME\kwirk-transfer\kwirk.bundle kwirk
+```
+
+*Every later update:* make a new bundle on the work machine, copy it over the old one **at the same path**, and run
+`git pull` in the checkout. Because the bundle file is that checkout's "remote", `ship.ps1` sees it as up to date and
+needs no extra switch. Every bundle is complete, so nothing can get out of step if you skip one.
+
+*Changes made on the deploy machine* (a quick fix while troubleshooting): commit them there, run `deploy\bundle.ps1`
+there, carry the file back, and on the work machine run `git pull <path to that kwirk.bundle> main`, then `git push`.
+Avoid editing on both machines at the same time. If a company tool blocks moving the file, that is a control to
+ask IT about, not something to get around by renaming or splitting the file.
 
 **C. A private repository on a personal account** (GitHub, GitLab, Codeberg) that you own, as a second remote.
-It gives the smoothest loop (push on one machine, pull on the other), but it copies the whole code and history
-outside the company's GitHub, and the company's network may restrict pushing to a non-company account.
+It gives the smoothest loop (push on one machine, pull on the other), and it is the route when A is refused and
+a file cannot be carried over (B). It copies the whole code and history outside the company's GitHub, and the
+company's network may restrict pushing to a non-company account. If a push is blocked (a proxy page, a 403), that
+is a control: stop, and do not look for a way around it.
+
+1. In the browser, signed in to the **personal** account (not the company one), go to `github.com/new`. Owner: the
+   personal account. Name: `Kwirk`. Visibility: **Private**. Leave "Add a README", ".gitignore" and "license" all
+   **off**: the repository must be empty.
+2. On the work machine, add it as a **second** remote named `personal`, and leave `origin` as it is, then push once:
+
+   ```powershell
+   git remote add personal https://jwkikel@github.com/jwkikel/Kwirk.git
+   git push personal main
+   ```
+
+   The `jwkikel@` in the address tells git which account to use, so it cannot be mixed up with the company
+   account. The first push opens a browser window to sign in as the personal account.
+3. After each commit, push to both: `git push origin main` and `git push personal main`.
+4. On the deploy machine: `git clone https://github.com/jwkikel/Kwirk.git` (sign in as the personal account when
+   asked), then `git pull` for each update. No company account is involved there, and `ship.ps1`'s guard works as
+   usual.
+5. **Tidy up the work machine afterwards.** The personal account's sign-in is now stored in Windows Credential
+   Manager on it. When you no longer need to push from there, open *Credential Manager, Windows Credentials*, and
+   remove the entries that start with `git:https://jwkikel@github.com`.
+6. GitHub Actions is enabled on a personal account, so `.github/workflows/ci.yml` will run on every push (the type
+   check, the tests and the image build). That is a free extra check, but if it fails or you don't want it, turn
+   Actions off in the new repository's settings.
 
 **A note on policy.** The code was written on a company computer and lives in a company-managed GitHub account.
 Whether you may copy it to your own accounts or machines is a question for your employer's policies (a manager or
@@ -392,7 +436,8 @@ Honest limits, accepted for simplicity:
 | `ssh` says "REMOTE HOST IDENTIFICATION HAS CHANGED" | The server was rebuilt, so its identity changed. If you did that on purpose, remove the old line with `ssh-keygen -R <ip>`. If not, stop and find out why. |
 | `ship.ps1` stops with "No .env" | Do step 4 first: the file must exist on the server. |
 | `ship.ps1` says the working tree has uncommitted changes | Commit first; the deployed version is always a known commit. |
-| `ship.ps1` says this copy is behind, or has commits that are not pushed | `git pull` on the deploy machine, or push from the machine that has the new commits, so both machines agree on what is deployed. (Code carried as a bundle has no remote: add `-AllowUnpushed`.) |
+| `ship.ps1` says this copy is behind, or has commits that are not pushed | `git pull` on the deploy machine (with a bundle: copy the newest `kwirk.bundle` over the old one first), or push from the machine that has the new commits, so both machines agree on what is deployed. |
+| `bundle.ps1` says the history appears to contain secrets | Believe it. Rotate the secret, then remove it from the history before the code goes anywhere. Use `-SkipSecretScan` only for a confirmed false alarm. |
 | Browser shows a certificate warning, or the site won't load over https | The domain doesn't point at the server yet, or ports 80 and 443 are blocked. Check DNS (`nslookup`), the firewall (`ufw status`) and the provider's own firewall; then `docker compose logs caddy`. |
 | `docker compose` refuses to start and names a variable | A required setting in `.env` is empty. The message says which. |
 | The app container keeps restarting, log says "Invalid production configuration" | It lists exactly what is wrong (often `MAIL_FROM` or `APP_URL`). Fix `.env`, then `docker compose up -d`. |
